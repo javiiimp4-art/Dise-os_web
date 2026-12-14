@@ -1,0 +1,139 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  calculateCartTotals,
+  canAddToCart,
+  computeTiltTransform,
+  filterProducts,
+  slugify,
+  validateShippingAddress,
+} from './storeUtils';
+import type { CartItem, Product } from './types';
+
+test('slugify normalizes Spanish accents and punctuation', () => {
+  assert.equal(slugify('Edición Limitada — Yung Beef'), 'edicion-limitada-yung-beef');
+  assert.equal(slugify('  La Pantera  '), 'la-pantera');
+});
+
+test('calculateCartTotals computes shipping threshold accurately', () => {
+  const itemsUnder: CartItem[] = [
+    {
+      productId: 'p1',
+      name: 'Poster 1',
+      slug: 'poster-1',
+      artistName: 'Yung Beef',
+      artistSlug: 'yung-beef',
+      image: '/img.jpg',
+      size: 'SRA3 (32 × 45 cm)',
+      price: 38,
+      quantity: 1,
+      stock: 5,
+    },
+  ];
+  const totalsUnder = calculateCartTotals(itemsUnder);
+  assert.equal(totalsUnder.itemCount, 1);
+  assert.equal(totalsUnder.subtotal, 38);
+  assert.equal(totalsUnder.shippingCost, 4.9);
+  assert.equal(totalsUnder.total, 42.9);
+  assert.equal(totalsUnder.freeShippingRemaining, 37);
+
+  const itemsFree: CartItem[] = [{ ...itemsUnder[0], quantity: 2 }];
+  const totalsFree = calculateCartTotals(itemsFree);
+  assert.equal(totalsFree.subtotal, 76);
+  assert.equal(totalsFree.shippingCost, 0);
+  assert.equal(totalsFree.total, 76);
+  assert.equal(totalsFree.freeShippingRemaining, 0);
+});
+
+test('canAddToCart enforces stock and availability limits', () => {
+  assert.equal(canAddToCart({ available: false, stock: 5 }, 1, 0).allowed, false);
+  assert.equal(canAddToCart({ available: true, stock: 0 }, 1, 0).allowed, false);
+  assert.equal(canAddToCart({ available: true, stock: 3 }, 2, 2).allowed, false);
+  assert.equal(canAddToCart({ available: true, stock: 3 }, 1, 2).allowed, true);
+});
+
+test('filterProducts matches by artist slug, name, category, and tags', () => {
+  const catalog: Product[] = [
+    {
+      id: '1',
+      name: 'Monolito Brutalista',
+      slug: 'monolito-brutalista',
+      artistId: 'a1',
+      artistName: 'Yung Beef',
+      artistSlug: 'yung-beef',
+      category: 'Tipografía',
+      tags: ['risografia', 'rojo'],
+      description: 'Edición numerada',
+      price: 38,
+      image: '/a.jpg',
+      size: 'SRA3 (32 × 45 cm)',
+      stock: 10,
+      available: true,
+    },
+    {
+      id: '2',
+      name: 'Cromo Líquido',
+      slug: 'cromo-liquido',
+      artistId: 'a2',
+      artistName: 'La Pantera',
+      artistSlug: 'la-pantera',
+      category: '3D Editorial',
+      tags: ['metal', 'grid'],
+      description: 'Lámina cromada',
+      price: 42,
+      image: '/b.jpg',
+      size: 'SRA3 (32 × 45 cm)',
+      stock: 0,
+      available: true,
+    },
+    {
+      id: '3',
+      name: 'Borrador Oculto',
+      slug: 'borrador-oculto',
+      artistId: 'a2',
+      artistName: 'La Pantera',
+      artistSlug: 'la-pantera',
+      price: 40,
+      image: '/c.jpg',
+      size: 'SRA3 (32 × 45 cm)',
+      stock: 4,
+      available: false,
+    },
+  ];
+
+  assert.equal(filterProducts(catalog).length, 2);
+  assert.equal(filterProducts(catalog, { artistSlug: 'yung-beef' }).length, 1);
+  assert.equal(filterProducts(catalog, { searchQuery: 'risografía' }).length, 1);
+  assert.equal(filterProducts(catalog, { searchQuery: 'cromo' }).length, 1);
+  assert.equal(filterProducts(catalog, { includeUnavailable: true }).length, 3);
+});
+
+test('computeTiltTransform respects reduced motion and resets on leave', () => {
+  const resting = computeTiltTransform(0.5, 0.5, false, false);
+  assert.equal(resting.rotateX, 0);
+  assert.equal(resting.sheenOpacity, 0);
+
+  const reduced = computeTiltTransform(1, 0, true, true);
+  assert.equal(reduced.rotateX, 0);
+  assert.equal(reduced.scale, 1);
+
+  const active = computeTiltTransform(1, 0, true, false);
+  assert.ok(active.rotateX > 0);
+  assert.ok(active.rotateY > 0);
+  assert.equal(active.sheenX, 100);
+  assert.equal(active.sheenY, 0);
+});
+
+test('validateShippingAddress rejects incomplete shipping payloads', () => {
+  assert.equal(validateShippingAddress({}).valid, false);
+  assert.equal(
+    validateShippingAddress({
+      fullName: 'Lucía Martín',
+      line1: 'Calle Mayor 14, 3º',
+      city: 'Madrid',
+      postalCode: '28013',
+      country: 'España',
+    }).valid,
+    true
+  );
+});

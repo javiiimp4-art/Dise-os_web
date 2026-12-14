@@ -1,0 +1,6 @@
+{
+  "name": "EDICIÓN SRA3 — Tienda de Pósters de Diseño Gráfico",
+  "description": "Tienda online de pósters artísticos y ediciones limitadas de diseño gráfico en formato SRA3.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

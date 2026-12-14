@@ -1,0 +1,214 @@
+import type { CartItem, Product, ShippingAddress } from './types';
+
+export const FREE_SHIPPING_THRESHOLD_EUR = 75;
+export const STANDARD_SHIPPING_EUR = 4.9;
+
+export function slugify(input: string): string {
+  return input
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function formatEuro(amount: number): string {
+  const safe = Number.isFinite(amount) ? amount : 0;
+  return new Intl.NumberFormat('es-ES', {
+    style: 'currency',
+    currency: 'EUR',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(safe);
+}
+
+export interface CartTotals {
+  itemCount: number;
+  subtotal: number;
+  shippingCost: number;
+  total: number;
+  freeShippingRemaining: number;
+}
+
+export function calculateCartTotals(items: CartItem[]): CartTotals {
+  const itemCount = items.reduce((sum, item) => sum + Math.max(0, Math.floor(item.quantity)), 0);
+  const subtotal = Number(
+    items
+      .reduce((sum, item) => sum + Math.max(0, item.price) * Math.max(0, Math.floor(item.quantity)), 0)
+      .toFixed(2)
+  );
+  if (itemCount === 0 || subtotal === 0) {
+    return {
+      itemCount: 0,
+      subtotal: 0,
+      shippingCost: 0,
+      total: 0,
+      freeShippingRemaining: FREE_SHIPPING_THRESHOLD_EUR,
+    };
+  }
+  const shippingCost = subtotal >= FREE_SHIPPING_THRESHOLD_EUR ? 0 : STANDARD_SHIPPING_EUR;
+  const total = Number((subtotal + shippingCost).toFixed(2));
+  const freeShippingRemaining = Math.max(0, Number((FREE_SHIPPING_THRESHOLD_EUR - subtotal).toFixed(2)));
+  return {
+    itemCount,
+    subtotal,
+    shippingCost,
+    total,
+    freeShippingRemaining,
+  };
+}
+
+export function canAddToCart(
+  product: Pick<Product, 'available' | 'stock'>,
+  requestedQty: number,
+  currentCartQty: number
+): { allowed: boolean; reason?: string; maxAddable: number } {
+  if (!product.available || product.stock <= 0) {
+    return { allowed: false, reason: 'Agotado', maxAddable: 0 };
+  }
+  const safeReq = Math.max(1, Math.floor(requestedQty));
+  const safeCurrent = Math.max(0, Math.floor(currentCartQty));
+  const remaining = Math.max(0, product.stock - safeCurrent);
+  if (remaining <= 0) {
+    return {
+      allowed: false,
+      reason: 'Has alcanzado el stock máximo disponible en tu cesta.',
+      maxAddable: 0,
+    };
+  }
+  if (safeReq > remaining) {
+    return {
+      allowed: false,
+      reason: `Solo quedan ${remaining} unidades disponibles.`,
+      maxAddable: remaining,
+    };
+  }
+  return { allowed: true, maxAddable: remaining };
+}
+
+export interface ProductFilterOptions {
+  artistSlug?: string;
+  searchQuery?: string;
+  includeUnavailable?: boolean;
+}
+
+export function filterProducts(products: Product[], options: ProductFilterOptions = {}): Product[] {
+  const { artistSlug = 'todos', searchQuery = '', includeUnavailable = false } = options;
+  const normalizedArtist = artistSlug.trim().toLowerCase();
+  const normalizedQuery = searchQuery
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+
+  return products.filter((product) => {
+    if (!includeUnavailable && !product.available) {
+      return false;
+    }
+    if (normalizedArtist && normalizedArtist !== 'todos' && product.artistSlug.toLowerCase() !== normalizedArtist) {
+      return false;
+    }
+    if (!normalizedQuery) {
+      return true;
+    }
+    const haystack = [
+      product.name,
+      product.artistName,
+      product.category ?? '',
+      product.description ?? '',
+      ...(product.tags ?? []),
+    ]
+      .join(' ')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase();
+
+    return haystack.includes(normalizedQuery);
+  });
+}
+
+export interface TiltTransform {
+  rotateX: number;
+  rotateY: number;
+  scale: number;
+  translateX: number;
+  translateY: number;
+  sheenX: number;
+  sheenY: number;
+  sheenOpacity: number;
+}
+
+export function computeTiltTransform(
+  relX: number,
+  relY: number,
+  isHovering: boolean,
+  reducedMotion = false
+): TiltTransform {
+  if (!isHovering || reducedMotion) {
+    return {
+      rotateX: 0,
+      rotateY: 0,
+      scale: 1,
+      translateX: 0,
+      translateY: 0,
+      sheenX: 50,
+      sheenY: 50,
+      sheenOpacity: 0,
+    };
+  }
+
+  const clampedX = Math.max(0, Math.min(1, relX));
+  const clampedY = Math.max(0, Math.min(1, relY));
+  const dx = (clampedX - 0.5) * 2; // -1 to 1
+  const dy = (clampedY - 0.5) * 2; // -1 to 1
+
+  const maxTiltDeg = 5.5;
+  const maxParallaxPx = 4;
+
+  return {
+    rotateX: Number((-dy * maxTiltDeg).toFixed(2)),
+    rotateY: Number((dx * maxTiltDeg).toFixed(2)),
+    scale: 1.018,
+    translateX: Number((dx * maxParallaxPx).toFixed(2)),
+    translateY: Number((dy * maxParallaxPx).toFixed(2)),
+    sheenX: Number((clampedX * 100).toFixed(1)),
+    sheenY: Number((clampedY * 100).toFixed(1)),
+    sheenOpacity: 0.22,
+  };
+}
+
+export function validateShippingAddress(addr: Partial<ShippingAddress>): {
+  valid: boolean;
+  errors: Partial<Record<keyof ShippingAddress, string>>;
+} {
+  const errors: Partial<Record<keyof ShippingAddress, string>> = {};
+  if (!addr.fullName || addr.fullName.trim().length < 2) {
+    errors.fullName = 'Introduce tu nombre completo.';
+  }
+  if (!addr.line1 || addr.line1.trim().length < 4) {
+    errors.line1 = 'Introduce la dirección de envío.';
+  }
+  if (!addr.city || addr.city.trim().length < 2) {
+    errors.city = 'Introduce la ciudad.';
+  }
+  if (!addr.postalCode || addr.postalCode.trim().length < 3) {
+    errors.postalCode = 'Introduce un código postal válido.';
+  }
+  if (!addr.country || addr.country.trim().length < 2) {
+    errors.country = 'Introduce el país.';
+  }
+  return {
+    valid: Object.keys(errors).length === 0,
+    errors,
+  };
+}
+
+export function generateOrderNumber(): string {
+  const now = new Date();
+  const y = now.getFullYear().toString().slice(-2);
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
+  return `SRA3-${y}${m}${d}-${rand}`;
+}
