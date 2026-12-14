@@ -74,7 +74,7 @@ export function AdminPage() {
   const [pArtistId, setPArtistId] = useState('');
   const [pCategory, setPCategory] = useState('Diseño Gráfico');
   const [pTags, setPTags] = useState('sra3, edición limitada');
-  const [pPrice, setPPrice] = useState('38');
+  const [pPrice, setPPrice] = useState('10');
   const [pSize, setPSize] = useState('SRA3 (32 × 45 cm)');
   const [pStock, setPStock] = useState('15');
   const [pImage, setPImage] = useState('');
@@ -163,7 +163,7 @@ export function AdminPage() {
     setPArtistId(artists[0]?.id || '');
     setPCategory('Diseño Gráfico');
     setPTags('sra3');
-    setPPrice('38');
+    setPPrice('10');
     setPSize('SRA3 (32 × 45 cm)');
     setPStock('15');
     setPImage('');

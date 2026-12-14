@@ -109,18 +109,56 @@ export function SRA3PosterFrame({
             : '0 6px 20px -10px rgba(17, 17, 17, 0.08)',
         }}
       >
-        <div className={`relative w-full h-full bg-white flex items-center justify-center overflow-hidden ${compact ? 'rounded-md' : 'rounded-lg'}`}>
+        <div
+          onContextMenu={(e) => e.preventDefault()}
+          className={`relative w-full h-full bg-white flex items-center justify-center overflow-hidden ${compact ? 'rounded-md' : 'rounded-lg'}`}
+        >
           {!imgError && src ? (
-            <img
-              src={src}
-              alt={alt}
-              loading={priority ? 'eager' : 'lazy'}
-              decoding="async"
-              referrerPolicy="no-referrer"
-              onError={() => setImgError(true)}
-              className="w-full h-full object-contain select-none"
-              draggable={false}
-            />
+            <>
+              <img
+                src={src}
+                alt={alt}
+                loading={priority ? 'eager' : 'lazy'}
+                decoding="async"
+                referrerPolicy="no-referrer"
+                onError={() => setImgError(true)}
+                className="w-full h-full object-contain select-none"
+                draggable={false}
+              />
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 320 450"
+                preserveAspectRatio="xMidYMid meet"
+                className="pointer-events-none select-none absolute inset-0 w-full h-full z-10"
+              >
+                <g transform="translate(160 225) rotate(-54.58)" opacity="0.4">
+                  <text
+                    x="-124"
+                    y="0"
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontFamily="'DM Sans', system-ui, sans-serif"
+                    fontWeight="700"
+                    fontSize="31"
+                    fill="#FFFFFF"
+                  >
+                    @javii.designs
+                  </text>
+                  <text
+                    x="124"
+                    y="0"
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontFamily="'DM Sans', system-ui, sans-serif"
+                    fontWeight="700"
+                    fontSize="31"
+                    fill="#FFFFFF"
+                  >
+                    @javii.designs
+                  </text>
+                </g>
+              </svg>
+            </>
           ) : (
             <div className="w-full h-full bg-[#F7F7F5] flex flex-col items-center justify-center gap-2 p-4 text-center">
               <ImageIcon className="w-6 h-6 text-[#888885]" strokeWidth={1.5} />

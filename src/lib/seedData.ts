@@ -50,7 +50,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     tags: ['la pantera', 'filipenses', 'tour 2027', 'sra3'],
     description:
       'Lámina original de diseño gráfico impresa sobre papel estucado mate de alto gramaje en formato SRA3. Edición visual conmemorativa de Filipenses Tour 2027.',
-    price: 40,
+    price: 10,
     image: '/src/assets/images/la-pantera-poster-2027.jpg',
     size: 'SRA3 (32 × 45 cm)',
     stock: 20,
@@ -67,7 +67,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     tags: ['yung beef', 'magenta', 'editorial', 'sra3'],
     description:
       'Póster artístico en formato SRA3 impreso en alta definición sobre papel estucado mate. Composición tipográfica de alto impacto en tonos carmesí y magenta.',
-    price: 38,
+    price: 10,
     image: '/src/assets/images/yung-beef-poster.jpg',
     size: 'SRA3 (32 × 45 cm)',
     stock: 25,
@@ -84,7 +84,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     tags: ['jay wheeler', 'luv', 'world tour', 'editorial', 'sra3'],
     description:
       'Lámina de diseño gráfico impresa en calidad archivo sobre papel de alto gramaje en formato SRA3. Edición visual conmemorativa de la gira LUV World Tour.',
-    price: 40,
+    price: 10,
     image: '/src/assets/images/jay-wheeler-1.png',
     size: 'SRA3 (32 × 45 cm)',
     stock: 20,
@@ -101,7 +101,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     tags: ['clarent', 'madrid', 'palacio vistalegre', 'tour', 'sra3'],
     description:
       'Póster original de diseño gráfico impreso sobre papel estucado mate de alto gramaje en formato SRA3. Composición tipográfica y trama de alto contraste en blanco y negro.',
-    price: 38,
+    price: 10,
     image: '/src/assets/images/clarentposter.png',
     size: 'SRA3 (32 × 45 cm)',
     stock: 25,
@@ -118,7 +118,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     tags: ['beny jr', 'monocromo', 'semitono', 'caligrafía', 'sra3'],
     description:
       'Composición en trama de semitono monocromo y caligrafía vertical impresa en formato SRA3 sobre papel natural de archivo.',
-    price: 38,
+    price: 10,
     image: '/src/assets/images/negro.png',
     size: 'SRA3 (32 × 45 cm)',
     stock: 20,
@@ -135,7 +135,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     tags: ['beny jr', 'rojo', 'carmesí', 'semitono', 'sra3'],
     description:
       'Variante cromática en rojo intenso con trama de semitono y tipografía caligráfica vertical. Impresión de alta definición en formato SRA3.',
-    price: 38,
+    price: 10,
     image: '/src/assets/images/posterbeny.png',
     size: 'SRA3 (32 × 45 cm)',
     stock: 20,
