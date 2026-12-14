@@ -88,12 +88,20 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const artistsSnap = await getDocs(
         query(collection(db, 'artists'), limit(100))
       );
+      const artistOrder = new Map(INITIAL_ARTISTS.map((a, idx) => [a.slug, idx]));
+      const productOrder = new Map(INITIAL_PRODUCTS.map((p, idx) => [p.slug, idx]));
+
       const loadedArtists: Artist[] = artistsSnap.docs
         .map((d) => ({
           id: d.id,
           ...(d.data() as Omit<Artist, 'id'>),
         }))
-        .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+        .sort((a, b) => {
+          const oa = artistOrder.get(a.slug) ?? Number.MAX_SAFE_INTEGER;
+          const ob = artistOrder.get(b.slug) ?? Number.MAX_SAFE_INTEGER;
+          if (oa !== ob) return oa - ob;
+          return a.name.localeCompare(b.name, 'es');
+        });
 
       const productsQuery = includeUnavailable
         ? query(collection(db, 'products'), limit(200))
@@ -108,7 +116,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           id: d.id,
           ...(d.data() as Omit<Product, 'id'>),
         }))
-        .sort((a, b) => a.name.localeCompare(b.name, 'es'));
+        .sort((a, b) => {
+          const aa = artistOrder.get(a.artistSlug) ?? Number.MAX_SAFE_INTEGER;
+          const ab = artistOrder.get(b.artistSlug) ?? Number.MAX_SAFE_INTEGER;
+          if (aa !== ab) return aa - ab;
+          const pa = productOrder.get(a.slug) ?? Number.MAX_SAFE_INTEGER;
+          const pb = productOrder.get(b.slug) ?? Number.MAX_SAFE_INTEGER;
+          if (pa !== pb) return pa - pb;
+          return a.name.localeCompare(b.name, 'es');
+        });
 
       if (loadedArtists.length === 0 && loadedProducts.length === 0) {
         let alreadySeeded = false;

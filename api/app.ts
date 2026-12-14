@@ -401,11 +401,11 @@ export function createApp() {
     const urls = [
       '/',
       '/posters',
-      '/posters/clarent',
-      '/posters/jay-wheeler',
-      '/posters/beny-jr',
-      '/posters/yung-beef',
       '/posters/la-pantera',
+      '/posters/yung-beef',
+      '/posters/jay-wheeler',
+      '/posters/clarent',
+      '/posters/beny-jr',
     ];
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

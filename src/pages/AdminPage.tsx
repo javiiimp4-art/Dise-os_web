@@ -513,7 +513,7 @@ export function AdminPage() {
               Base de datos lista para inicializar
             </p>
             <p className="text-xs text-[#666664] mt-0.5">
-              Guarda los artistas iniciales (Clarent, Jay Wheeler, Beny Jr, Yung Beef, La Pantera) y tus pósters base en Firestore para editarlos libremente.
+              Guarda los artistas iniciales (La Pantera, Yung Beef, Jay Wheeler, Clarent, Beny Jr) y tus pósters base en Firestore para editarlos libremente.
             </p>
           </div>
           <button
