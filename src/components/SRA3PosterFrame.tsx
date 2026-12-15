@@ -84,19 +84,17 @@ export function SRA3PosterFrame({
     setTilt(computeTiltTransform(0.5, 0.5, false, reducedMotion));
   };
 
-  const paddingClass = compact ? 'p-1.5' : 'p-4 sm:p-5';
-  const outerRadius = compact ? 'rounded-xl' : 'rounded-2xl';
-  const innerRadius = compact ? 'rounded-lg' : 'rounded-xl';
+  const radiusClass = compact ? 'rounded-xl' : 'rounded-2xl';
 
   return (
     <div
       ref={containerRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className={`relative w-full aspect-[32/45] bg-[#F5F5F3] ${outerRadius} ${className}`}
+      className={`relative w-full aspect-[32/45] ${radiusClass} ${className}`}
     >
       <div
-        className={`poster-tilt-surface relative w-full h-full bg-white border border-black/[0.06] ${innerRadius} ${paddingClass} overflow-hidden will-change-transform`}
+        className={`poster-tilt-surface relative w-full h-full ${radiusClass} overflow-hidden will-change-transform`}
         style={{
           transform: tiltEnabled
             ? `perspective(900px) rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg) translate3d(${tilt.translateX}px, ${tilt.translateY}px, 0) scale3d(${tilt.scale}, ${tilt.scale}, 1)`
@@ -105,13 +103,13 @@ export function SRA3PosterFrame({
             ? 'transform 90ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease'
             : 'transform 360ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 360ms ease',
           boxShadow: isHovering && tiltEnabled
-            ? '0 20px 40px -14px rgba(17, 17, 17, 0.2)'
-            : '0 6px 20px -10px rgba(17, 17, 17, 0.08)',
+            ? '0 20px 40px -14px rgba(17, 17, 17, 0.22)'
+            : '0 8px 24px -12px rgba(17, 17, 17, 0.14)',
         }}
       >
         <div
           onContextMenu={(e) => e.preventDefault()}
-          className={`relative w-full h-full bg-white flex items-center justify-center overflow-hidden ${compact ? 'rounded-md' : 'rounded-lg'}`}
+          className="relative w-full h-full flex items-center justify-center overflow-hidden"
         >
           {!imgError && src ? (
             <>
@@ -122,7 +120,7 @@ export function SRA3PosterFrame({
                 decoding="async"
                 referrerPolicy="no-referrer"
                 onError={() => setImgError(true)}
-                className="w-full h-full object-contain select-none"
+                className="w-full h-full object-cover select-none"
                 draggable={false}
               />
               <svg
