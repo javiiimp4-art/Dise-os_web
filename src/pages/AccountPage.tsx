@@ -35,7 +35,7 @@ export function AccountPage() {
   } = useAuth();
 
   usePageMeta({
-    title: 'Mi cuenta — Javii.desings',
+    title: 'Mi cuenta — @javii.designs',
     description: 'Gestiona tu cuenta, dirección de envío e historial de pedidos.',
   });
 
@@ -562,7 +562,7 @@ export function AccountPage() {
             <h2 className="font-display text-xl font-semibold text-[#111111]">
               Historial de pedidos
             </h2>
-            <span className="font-mono text-xs text-[#666664] tabular-nums">
+            <span className="font-num text-xs text-[#666664]">
               {orders.length} {orders.length === 1 ? 'pedido' : 'pedidos'}
             </span>
           </div>
@@ -588,7 +588,7 @@ export function AccountPage() {
                 <article key={order.id} className="rounded-2xl border border-black/10 p-5 space-y-4 bg-white">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-black/10 pb-3">
                     <div>
-                      <span className="font-mono text-sm font-semibold text-[#111111]">
+                      <span className="font-num text-sm font-semibold text-[#111111]">
                         {order.orderNumber}
                       </span>
                       <span className="text-xs text-[#666664] ml-3">
@@ -600,7 +600,7 @@ export function AccountPage() {
                           : 'Pendiente'}
                       </span>
                     </div>
-                    <span className="font-mono text-sm font-semibold tabular-nums text-[#111111]">
+                    <span className="font-num text-sm font-semibold text-[#111111]">
                       {formatEuro(order.total)}
                     </span>
                   </div>
@@ -610,13 +610,13 @@ export function AccountPage() {
                       {order.items.map((item, idx) => (
                         <li key={item.id || idx} className="flex items-center justify-between gap-3">
                           <span className="text-[#111111]">
-                            <span className="font-mono text-xs text-[#666664] mr-2">
+                            <span className="font-num text-xs text-[#666664] mr-2">
                               {item.quantity}×
                             </span>
                             {item.productName}{' '}
                             <span className="text-xs text-[#666664]">({item.artistName})</span>
                           </span>
-                          <span className="font-mono text-xs tabular-nums text-[#666664]">
+                          <span className="font-num text-xs text-[#666664]">
                             {formatEuro(item.price * item.quantity)}
                           </span>
                         </li>

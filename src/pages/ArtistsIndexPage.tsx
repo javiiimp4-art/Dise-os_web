@@ -8,7 +8,7 @@ export function ArtistsIndexPage() {
   const { artists, products } = useStore();
 
   usePageMeta({
-    title: 'Artistas y Colecciones — Javii.desings',
+    title: 'Artistas y Colecciones — @javii.designs',
     description:
       'Descubre los artistas y colecciones de diseño gráfico disponibles en formato SRA3.',
   });
@@ -41,7 +41,7 @@ export function ArtistsIndexPage() {
                 className="group py-6 sm:py-8 flex items-center justify-between gap-6 rounded-xl hover:bg-[#F7F7F5] px-3 sm:px-4 -mx-3 sm:-mx-4 transition-colors"
               >
                 <div className="flex items-baseline gap-4 sm:gap-6 min-w-0">
-                  <span className="font-mono text-xs text-[#888885] tabular-nums shrink-0">
+                  <span className="font-num text-xs text-[#888885] shrink-0">
                     {String(idx + 1).padStart(2, '0')}
                   </span>
                   <div className="min-w-0">
@@ -57,7 +57,7 @@ export function ArtistsIndexPage() {
                 </div>
 
                 <div className="flex items-center gap-4 shrink-0">
-                  <span className="font-mono text-xs text-[#666664] tabular-nums">
+                  <span className="font-num text-xs text-[#666664]">
                     {count} {count === 1 ? 'póster' : 'pósters'}
                   </span>
                   <ArrowRight className="w-4 h-4 text-[#111111] group-hover:translate-x-1 transition-transform" />

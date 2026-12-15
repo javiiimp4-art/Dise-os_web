@@ -121,7 +121,7 @@ export function CartDrawer() {
                         <Minus className="w-3.5 h-3.5" />
                       </button>
                       <span
-                        className="w-9 text-center font-mono text-xs tabular-nums"
+                        className="w-9 text-center font-num text-xs"
                         aria-label="Cantidad"
                       >
                         {item.quantity}
@@ -137,7 +137,7 @@ export function CartDrawer() {
                       </button>
                     </div>
 
-                    <span className="font-mono text-sm font-medium tabular-nums text-[#111111]">
+                    <span className="font-num text-sm font-semibold text-[#111111]">
                       {formatEuro(item.price * item.quantity)}
                     </span>
                   </div>
@@ -153,19 +153,19 @@ export function CartDrawer() {
             <div className="space-y-1.5 text-sm">
               <div className="flex items-center justify-between text-[#666664]">
                 <span>Subtotal</span>
-                <span className="font-mono tabular-nums text-[#111111]">
+                <span className="font-num text-[#111111]">
                   {formatEuro(cartTotals.subtotal)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-[#666664]">
                 <span>Envío protegido</span>
-                <span className="font-mono tabular-nums text-[#111111]">
+                <span className="font-num text-[#111111]">
                   {cartTotals.shippingCost === 0 ? 'Gratis' : formatEuro(cartTotals.shippingCost)}
                 </span>
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-black/10 font-semibold text-base text-[#111111]">
                 <span>Total</span>
-                <span className="font-mono tabular-nums">{formatEuro(cartTotals.total)}</span>
+                <span className="font-num">{formatEuro(cartTotals.total)}</span>
               </div>
             </div>
 

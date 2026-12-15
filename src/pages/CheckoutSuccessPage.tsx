@@ -17,7 +17,7 @@ export function CheckoutSuccessPage() {
   const { clearCart } = useStore();
 
   usePageMeta({
-    title: 'Pedido confirmado — Javii.desings',
+    title: 'Pedido confirmado — @javii.designs',
     description: 'Confirmación y resumen de tu pedido de pósters SRA3.',
   });
 
@@ -106,10 +106,10 @@ export function CheckoutSuccessPage() {
         ) : order ? (
           <div className="border-t border-black/10 pt-6 space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-              <span className="font-mono font-semibold text-[#111111]">
+              <span className="font-num font-semibold text-[#111111]">
                 Pedido {order.orderNumber}
               </span>
-              <span className="font-mono font-semibold tabular-nums text-[#111111]">
+              <span className="font-num font-semibold text-[#111111]">
                 {formatEuro(order.total)}
               </span>
             </div>
@@ -119,12 +119,12 @@ export function CheckoutSuccessPage() {
                 {order.items.map((item, idx) => (
                   <li key={item.id || idx} className="flex justify-between gap-3">
                     <span>
-                      <span className="font-mono text-xs text-[#666664] mr-2">
+                      <span className="font-num text-xs text-[#666664] mr-2">
                         {item.quantity}×
                       </span>
                       {item.productName}
                     </span>
-                    <span className="font-mono text-xs tabular-nums">
+                    <span className="font-num text-xs">
                       {formatEuro(item.price * item.quantity)}
                     </span>
                   </li>

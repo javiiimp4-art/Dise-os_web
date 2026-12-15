@@ -34,10 +34,10 @@ export function StorefrontPage({
 
   usePageMeta({
     title: activeArtist
-      ? `${activeArtist.name} — Pósters | Javii.desings`
-      : 'Javii.desings — Pósters de Diseño Gráfico',
+      ? `${activeArtist.name} — Pósters | @javii.designs`
+      : '@javii.designs — Pósters de Diseño Gráfico',
     description: activeArtist
-      ? `Explora la colección de pósters en formato SRA3 de ${activeArtist.name} en Javii.desings.`
+      ? `Explora la colección de pósters en formato SRA3 de ${activeArtist.name} en @javii.designs.`
       : 'Tienda online de pósters originales de diseño gráfico en formato SRA3.',
   });
 
@@ -81,7 +81,7 @@ export function StorefrontPage({
   return (
     <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 pt-7 sm:pt-10 pb-14">
       {!activeArtist && (
-        <h1 className="sr-only">Catálogo de pósters de Javii.desings</h1>
+        <h1 className="sr-only">Catálogo de pósters de @javii.designs</h1>
       )}
 
       {/* Filter & Search Toolbar */}
@@ -128,7 +128,7 @@ export function StorefrontPage({
                     }`}
                   >
                     <span>Todos</span>
-                    <span className="font-mono text-xs tabular-nums opacity-70">
+                    <span className="font-num text-xs opacity-70">
                       {products.filter((p) => p.available).length}
                     </span>
                   </button>
@@ -152,7 +152,7 @@ export function StorefrontPage({
                         }`}
                       >
                         <span className="truncate">{artist.name}</span>
-                        <span className="font-mono text-xs tabular-nums opacity-70">
+                        <span className="font-num text-xs opacity-70">
                           {count}
                         </span>
                       </button>
@@ -222,7 +222,7 @@ export function StorefrontPage({
               )}
             </div>
 
-            <span className="font-mono text-xs text-[#666664] tabular-nums whitespace-nowrap shrink-0">
+            <span className="font-num text-xs text-[#666664] whitespace-nowrap shrink-0">
               {filteredProducts.length}{' '}
               {filteredProducts.length === 1 ? 'póster' : 'pósters'}
             </span>

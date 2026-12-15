@@ -8,13 +8,23 @@ export function Footer() {
   return (
     <footer className="border-t border-black/[0.08] bg-[#F7F7F5] mt-24">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 py-12 grid grid-cols-1 md:grid-cols-3 gap-10">
-        <div className="space-y-3">
-          <Link to="/" className="font-display text-lg font-bold tracking-[-0.03em] text-[#111111]">
-            Javii.desings
-          </Link>
-          <p className="text-sm text-[#666664] max-w-xs leading-relaxed">
-            Pósters originales de diseño gráfico impresos en formato SRA3 (32 × 45 cm) sobre papel de archivo de alto gramaje.
-          </p>
+        <div className="flex flex-col items-start gap-1.5">
+          <a
+            href="https://www.instagram.com/javii.designs/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-display text-lg font-bold tracking-[-0.03em] text-[#111111] hover:opacity-75 transition-opacity"
+          >
+            @javii.designs
+          </a>
+          <a
+            href="https://www.instagram.com/jaime.stud/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-display text-lg font-bold tracking-[-0.03em] text-[#666664] hover:text-[#111111] transition-colors"
+          >
+            @jaime.stud
+          </a>
         </div>
 
         <div className="space-y-3">
@@ -57,7 +67,7 @@ export function Footer() {
 
       <div className="border-t border-black/[0.08]">
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-[#666664]">
-          <span>© {new Date().getFullYear()} Javii.desings. Todos los derechos reservados.</span>
+          <span>© {new Date().getFullYear()} @javii.designs. Todos los derechos reservados.</span>
           <span>Envío protegido en tubo rígido · Pagos seguros con Stripe</span>
         </div>
       </div>

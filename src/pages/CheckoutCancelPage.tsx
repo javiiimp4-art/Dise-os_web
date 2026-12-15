@@ -4,7 +4,7 @@ import { usePageMeta } from '../lib/seo';
 
 export function CheckoutCancelPage() {
   usePageMeta({
-    title: 'Pago cancelado — Javii.desings',
+    title: 'Pago cancelado — @javii.designs',
     description: 'El proceso de pago se ha cancelado. Tu cesta sigue guardada.',
   });
 

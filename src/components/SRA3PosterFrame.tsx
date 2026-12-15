@@ -133,7 +133,7 @@ export function SRA3PosterFrame({
               >
                 <g transform="translate(160 225) rotate(-54.58)" opacity="0.4">
                   <text
-                    x="-124"
+                    x="-118"
                     y="0"
                     textAnchor="middle"
                     dominantBaseline="central"
@@ -145,7 +145,7 @@ export function SRA3PosterFrame({
                     @javii.designs
                   </text>
                   <text
-                    x="124"
+                    x="126"
                     y="0"
                     textAnchor="middle"
                     dominantBaseline="central"
@@ -154,7 +154,7 @@ export function SRA3PosterFrame({
                     fontSize="31"
                     fill="#FFFFFF"
                   >
-                    @javii.designs
+                    @jaime.stud
                   </text>
                 </g>
               </svg>

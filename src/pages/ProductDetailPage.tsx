@@ -32,8 +32,8 @@ export function ProductDetailPage() {
 
   usePageMeta({
     title: product
-      ? `${product.name} — ${product.artistName} | Javii.desings`
-      : 'Póster no encontrado | Javii.desings',
+      ? `${product.name} — ${product.artistName} | @javii.designs`
+      : 'Póster no encontrado | @javii.designs',
     description:
       product?.description ||
       'Póster artístico en formato SRA3 impreso en papel de archivo.',
@@ -123,7 +123,7 @@ export function ProductDetailPage() {
             />
             <p className="mt-3 text-xs text-[#666664] flex items-center justify-between">
               <span>Presentación exacta sobre lámina SRA3 (320 × 450 mm)</span>
-              <span className="font-mono tabular-nums">Sin recorte</span>
+              <span className="font-num">Sin recorte</span>
             </p>
           </div>
         </div>
@@ -141,7 +141,7 @@ export function ProductDetailPage() {
               {product.name}
             </h1>
             <div className="pt-2 flex items-baseline justify-between gap-4">
-              <span className="font-mono text-2xl font-medium tabular-nums text-[#111111]">
+              <span className="font-num text-2xl font-semibold text-[#111111]">
                 {formatEuro(product.price)}
               </span>
               <span className="text-xs font-medium">
@@ -149,7 +149,7 @@ export function ProductDetailPage() {
                   <span className="text-[#D9381E]">Agotado</span>
                 ) : (
                   <span className="text-[#111111]">
-                    En stock · <span className="font-mono tabular-nums">{product.stock}</span> uds.
+                    En stock · <span className="font-num">{product.stock}</span> uds.
                   </span>
                 )}
               </span>
@@ -159,12 +159,12 @@ export function ProductDetailPage() {
           {/* Specifications */}
           <dl className="grid grid-cols-2 gap-y-3 text-sm border-b border-black/10 pb-6">
             <dt className="text-[#666664]">Tamaño</dt>
-            <dd className="font-mono text-xs sm:text-sm text-[#111111] text-right">
+            <dd className="font-num text-xs sm:text-sm text-[#111111] text-right">
               {product.size}
             </dd>
             <dt className="text-[#666664]">Categoría</dt>
             <dd className="text-[#111111] text-right">
-              {product.category || 'Diseño Gráfico'}
+              Colección {product.artistName}
             </dd>
             <dt className="text-[#666664]">Envío</dt>
             <dd className="text-[#111111] text-right">Tubo rígido protector</dd>
@@ -185,7 +185,7 @@ export function ProductDetailPage() {
                 </button>
                 <span
                   data-testid="pdp-quantity"
-                  className="w-11 text-center font-mono text-sm tabular-nums flex items-center justify-center"
+                  className="w-11 text-center font-num text-sm flex items-center justify-center"
                 >
                   {quantity}
                 </span>
@@ -221,18 +221,6 @@ export function ProductDetailPage() {
               </p>
             )}
           </div>
-
-          {/* Description */}
-          {product.description && (
-            <div className="pt-4 border-t border-black/10 space-y-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#111111]">
-                Sobre esta obra
-              </h2>
-              <p className="text-sm text-[#444442] leading-relaxed whitespace-pre-line">
-                {product.description}
-              </p>
-            </div>
-          )}
 
           {/* Unboxed typographic tags */}
           {product.tags && product.tags.length > 0 && (

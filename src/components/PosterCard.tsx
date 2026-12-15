@@ -45,7 +45,7 @@ export function PosterCard({ product, priority = false }: PosterCardProps) {
             >
               {product.name}
             </Link>
-            <span className="font-mono text-sm font-medium tabular-nums text-[#111111] shrink-0">
+            <span className="font-num text-sm font-semibold text-[#111111] shrink-0">
               {formatEuro(product.price)}
             </span>
           </div>

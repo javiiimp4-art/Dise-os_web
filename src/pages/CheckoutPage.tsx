@@ -20,7 +20,7 @@ export function CheckoutPage() {
   const { cart, cartTotals } = useStore();
 
   usePageMeta({
-    title: 'Checkout — Javii.desings',
+    title: 'Checkout — @javii.designs',
     description: 'Revisa tu cesta, introduce tu dirección de envío y paga de forma segura con Stripe.',
   });
 
@@ -388,7 +388,7 @@ export function CheckoutPage() {
                     {item.artistName} · {item.quantity} ud{item.quantity > 1 ? 's' : ''}.
                   </p>
                 </div>
-                <span className="font-mono text-sm tabular-nums text-[#111111] shrink-0">
+                <span className="font-num text-sm text-[#111111] shrink-0">
                   {formatEuro(item.price * item.quantity)}
                 </span>
               </li>
@@ -398,19 +398,19 @@ export function CheckoutPage() {
           <div className="border-t border-black/10 pt-4 space-y-2 text-sm">
             <div className="flex justify-between text-[#666664]">
               <span>Subtotal</span>
-              <span className="font-mono tabular-nums text-[#111111]">
+              <span className="font-num text-[#111111]">
                 {formatEuro(cartTotals.subtotal)}
               </span>
             </div>
             <div className="flex justify-between text-[#666664]">
               <span>Envío en tubo rígido</span>
-              <span className="font-mono tabular-nums text-[#111111]">
+              <span className="font-num text-[#111111]">
                 {cartTotals.shippingCost === 0 ? 'Gratis' : formatEuro(cartTotals.shippingCost)}
               </span>
             </div>
             <div className="flex justify-between pt-3 border-t border-black/10 text-base font-semibold text-[#111111]">
               <span>Total</span>
-              <span className="font-mono tabular-nums">{formatEuro(cartTotals.total)}</span>
+              <span className="font-num">{formatEuro(cartTotals.total)}</span>
             </div>
           </div>
         </aside>

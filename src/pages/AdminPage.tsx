@@ -52,7 +52,7 @@ export function AdminPage() {
   } = useStore();
 
   usePageMeta({
-    title: 'Administración — Javii.desings',
+    title: 'Administración — @javii.designs',
     description: 'Gestión de productos, artistas, inventario, imágenes y pedidos.',
   });
 
@@ -705,7 +705,7 @@ export function AdminPage() {
                   required
                   value={pPrice}
                   onChange={(e) => setPPrice(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl text-sm font-mono border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className="w-full h-10 px-3 rounded-xl text-sm font-num border border-black/15 focus:outline-none focus:border-[#111111]"
                 />
               </div>
 
@@ -720,7 +720,7 @@ export function AdminPage() {
                   required
                   value={pStock}
                   onChange={(e) => setPStock(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl text-sm font-mono border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className="w-full h-10 px-3 rounded-xl text-sm font-num border border-black/15 focus:outline-none focus:border-[#111111]"
                 />
               </div>
 
@@ -827,14 +827,14 @@ export function AdminPage() {
                     <h3 className="text-sm font-semibold text-[#111111] truncate">
                       {product.name}
                     </h3>
-                    <span className="font-mono text-sm tabular-nums text-[#111111] shrink-0">
+                    <span className="font-num text-sm text-[#111111] shrink-0">
                       {formatEuro(product.price)}
                     </span>
                   </div>
                   <p className="text-xs text-[#666664] mt-0.5">
                     {product.artistName} · Stock:{' '}
                     <span
-                      className={`font-mono font-medium ${
+                      className={`font-num font-medium ${
                         product.stock === 0 ? 'text-[#D9381E]' : 'text-[#111111]'
                       }`}
                     >
@@ -1055,7 +1055,7 @@ export function AdminPage() {
               >
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/10 pb-4">
                   <div>
-                    <span className="font-mono text-sm font-semibold text-[#111111]">
+                    <span className="font-num text-sm font-semibold text-[#111111]">
                       {order.orderNumber}
                     </span>
                     <p className="text-xs text-[#666664] mt-0.5">
@@ -1106,7 +1106,7 @@ export function AdminPage() {
                       </select>
                     </label>
 
-                    <span className="font-mono text-sm font-semibold tabular-nums text-[#111111]">
+                    <span className="font-num text-sm font-semibold text-[#111111]">
                       {formatEuro(order.total)}
                     </span>
                   </div>
@@ -1117,12 +1117,12 @@ export function AdminPage() {
                     {order.items.map((item, idx) => (
                       <li key={item.id || idx} className="flex justify-between">
                         <span>
-                          <span className="font-mono text-xs text-[#666664] mr-2">
+                          <span className="font-num text-xs text-[#666664] mr-2">
                             {item.quantity}×
                           </span>
                           {item.productName} ({item.artistName})
                         </span>
-                        <span className="font-mono text-xs tabular-nums">
+                        <span className="font-num text-xs">
                           {formatEuro(item.price * item.quantity)}
                         </span>
                       </li>
