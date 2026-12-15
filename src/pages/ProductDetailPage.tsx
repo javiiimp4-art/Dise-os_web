@@ -140,6 +140,9 @@ export function ProductDetailPage() {
             <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#111111] leading-tight [text-wrap:balance]">
               {product.name}
             </h1>
+            <p className="text-sm font-medium text-[#666664]">
+              By @javii.designs
+            </p>
             <div className="pt-2 flex items-baseline justify-between gap-4">
               <span className="font-num text-2xl font-semibold text-[#111111]">
                 {formatEuro(product.price)}
@@ -148,9 +151,7 @@ export function ProductDetailPage() {
                 {isSoldOut ? (
                   <span className="text-[#D9381E]">Agotado</span>
                 ) : (
-                  <span className="text-[#111111]">
-                    En stock · <span className="font-num">{product.stock}</span> uds.
-                  </span>
+                  <span className="text-[#111111]">Unidades limitadas</span>
                 )}
               </span>
             </div>
