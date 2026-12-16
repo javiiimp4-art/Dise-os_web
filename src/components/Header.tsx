@@ -40,10 +40,29 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
   const location = useLocation();
   const navigate = useNavigate();
 
+  const isHomeHero = location.pathname === '/';
+  const [overHero, setOverHero] = useState(() =>
+    typeof window !== 'undefined' ? isHomeHero && window.scrollY < Math.max(200, window.innerHeight - 96) : isHomeHero
+  );
+
   useEffect(() => {
     setMobileMenuOpen(false);
     setSocialMenuOpen(false);
-  }, [location.pathname, location.search]);
+    if (!isHomeHero) {
+      setOverHero(false);
+      return;
+    }
+    const updateHeroScroll = () => {
+      setOverHero(window.scrollY < Math.max(200, window.innerHeight - 96));
+    };
+    updateHeroScroll();
+    window.addEventListener('scroll', updateHeroScroll, { passive: true });
+    window.addEventListener('resize', updateHeroScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', updateHeroScroll);
+      window.removeEventListener('resize', updateHeroScroll);
+    };
+  }, [isHomeHero, location.pathname, location.search]);
 
   useEffect(() => {
     if (!socialMenuOpen) return;
@@ -73,18 +92,34 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
     e.preventDefault();
     if (!location.pathname.startsWith('/posters') && location.pathname !== '/') {
       navigate('/');
+    } else if (location.pathname === '/') {
+      document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' });
     }
   };
 
+  const isDarkBar = isHomeHero && overHero && !searchOpen && !mobileMenuOpen;
+
   const navLinkClass = (active: boolean) =>
     `text-sm whitespace-nowrap shrink-0 transition-colors pb-0.5 ${
-      active
+      isDarkBar
+        ? active
+          ? 'text-white font-semibold border-b border-white'
+          : 'text-white/70 hover:text-white font-medium'
+        : active
         ? 'text-[#111111] font-semibold border-b border-[#111111]'
         : 'text-[#666664] hover:text-[#111111] font-medium'
     }`;
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-black/[0.08]">
+    <header
+      className={`${
+        isHomeHero ? 'fixed top-0 left-0 right-0' : 'sticky top-0'
+      } z-40 backdrop-blur-md border-b transition-colors duration-200 ${
+        isDarkBar
+          ? 'bg-[#050505]/75 border-white/[0.08] text-white'
+          : 'bg-white/95 border-black/[0.08] text-[#111111]'
+      }`}
+    >
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-4 sm:gap-8">
         {/* Zone 1: Brand wordmark + mobile menu trigger */}
         <div className="flex items-center gap-3 shrink-0">
@@ -93,14 +128,18 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
             aria-expanded={mobileMenuOpen}
-            className="md:hidden w-11 h-11 -ml-2 rounded-xl flex items-center justify-center text-[#111111] hover:bg-black/5 transition-colors"
+            className={`md:hidden w-11 h-11 -ml-2 rounded-xl flex items-center justify-center transition-colors ${
+              isDarkBar ? 'text-white hover:bg-white/10' : 'text-[#111111] hover:bg-black/5'
+            }`}
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
           <Link
             to="/"
-            className="font-display text-lg sm:text-xl font-bold tracking-[-0.03em] text-[#111111] whitespace-nowrap shrink-0"
+            className={`font-display text-lg sm:text-xl font-bold tracking-[-0.03em] whitespace-nowrap shrink-0 transition-colors ${
+              isDarkBar ? 'text-white' : 'text-[#111111]'
+            }`}
           >
             @javii.designs
           </Link>
@@ -134,7 +173,11 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
               aria-haspopup="menu"
               data-testid="social-menu-trigger"
               className={`inline-flex items-center gap-1 pb-0.5 text-sm whitespace-nowrap shrink-0 transition-colors ${
-                socialMenuOpen
+                isDarkBar
+                  ? socialMenuOpen
+                    ? 'text-white font-semibold'
+                    : 'text-white/70 hover:text-white font-medium'
+                  : socialMenuOpen
                   ? 'text-[#111111] font-semibold'
                   : 'text-[#666664] hover:text-[#111111] font-medium'
               }`}
@@ -191,7 +234,9 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
             onClick={() => setSearchOpen((v) => !v)}
             aria-label={searchOpen ? 'Cerrar buscador' : 'Buscar pósters'}
             aria-expanded={searchOpen}
-            className="h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-2 text-sm font-medium text-[#111111] hover:bg-black/5 transition-colors whitespace-nowrap shrink-0"
+            className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+              isDarkBar ? 'text-white hover:bg-white/10' : 'text-[#111111] hover:bg-black/5'
+            }`}
           >
             <Search className="w-4 h-4" strokeWidth={1.75} />
             <span className="hidden sm:inline">Buscar</span>
@@ -200,7 +245,9 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
           <Link
             to="/cuenta"
             aria-label="Cuenta de usuario"
-            className="h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-2 text-sm font-medium text-[#111111] hover:bg-black/5 transition-colors whitespace-nowrap shrink-0"
+            className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+              isDarkBar ? 'text-white hover:bg-white/10' : 'text-[#111111] hover:bg-black/5'
+            }`}
           >
             <UserIcon className="w-4 h-4" strokeWidth={1.75} />
             <span className="hidden sm:inline">
@@ -212,7 +259,11 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
             type="button"
             onClick={() => setIsCartOpen(true)}
             aria-label={`Abrir cesta con ${cartTotals.itemCount} productos`}
-            className="h-10 px-3 sm:px-4 rounded-xl flex items-center gap-2 text-sm font-medium bg-[#111111] text-white hover:bg-[#2a2a2a] transition-colors whitespace-nowrap shrink-0"
+            className={`h-10 px-3 sm:px-4 rounded-xl flex items-center gap-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+              isDarkBar
+                ? 'bg-white text-[#111111] hover:bg-white/90'
+                : 'bg-[#111111] text-white hover:bg-[#2a2a2a]'
+            }`}
           >
             <ShoppingBag className="w-4 h-4" strokeWidth={1.75} />
             <span className="hidden sm:inline">Cesta</span>
@@ -244,6 +295,8 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
                   onSearchChange(e.target.value);
                   if (location.pathname !== '/' && !location.pathname.startsWith('/posters')) {
                     navigate('/');
+                  } else if (location.pathname === '/' && e.target.value.trim()) {
+                    document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' });
                   }
                 }}
                 placeholder="Buscar por nombre del póster, artista, categoría o tag..."

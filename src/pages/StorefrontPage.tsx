@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react';
 import { PosterCard } from '../components/PosterCard';
+import { PosterRingHero } from '../components/PosterRingHero';
 import { useStore } from '../context/StoreContext';
 import { usePageMeta } from '../lib/seo';
 import { filterProducts } from '../lib/storeUtils';
@@ -78,8 +79,21 @@ export function StorefrontPage({
     }
   };
 
+  const scrollToCatalog = () => {
+    document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   return (
-    <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 pt-7 sm:pt-10 pb-14">
+    <>
+      {showHero && !activeArtist && (
+        <PosterRingHero onScrollToCatalog={scrollToCatalog} />
+      )}
+      <main
+        id="catalogo"
+        className={`max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 ${
+          showHero && !activeArtist ? 'pt-14 sm:pt-16' : 'pt-7 sm:pt-10'
+        } pb-14 scroll-mt-16`}
+      >
       {!activeArtist && (
         <h1 className="sr-only">Catálogo de pósters de @javii.designs</h1>
       )}
@@ -327,5 +341,6 @@ export function StorefrontPage({
         </>
       )}
     </main>
+    </>
   );
 }
