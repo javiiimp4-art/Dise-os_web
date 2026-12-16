@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react';
 import { PosterCard } from '../components/PosterCard';
@@ -29,7 +29,6 @@ export function StorefrontPage({
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const wallNoiseId = useId().replace(/:/g, '');
 
   const activeArtistSlug = artistSlug || 'todos';
   const activeArtist = useMemo(
@@ -97,92 +96,12 @@ export function StorefrontPage({
         />
       )}
 
-      {/* Realistic Dark Granite Architectural Wall */}
+      {/* Black Gallery Wall */}
       <main
         id="catalogo"
         data-testid="gallery-wall"
         className="relative overflow-hidden scroll-mt-16 bg-[#050505] text-[#F5F5F4]"
       >
-        {/* Honed dark granite mineral depth + overhead gallery spotlights */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background: [
-              'radial-gradient(ellipse 68% 28% at 50% 10%, rgba(255,255,255,0.075) 0%, rgba(255,255,255,0) 72%)',
-              'radial-gradient(ellipse 52% 38% at 20% 36%, rgba(220,226,238,0.05) 0%, transparent 72%)',
-              'radial-gradient(ellipse 52% 38% at 80% 44%, rgba(220,226,238,0.045) 0%, transparent 72%)',
-              'radial-gradient(ellipse 64% 40% at 50% 80%, rgba(220,226,238,0.04) 0%, transparent 72%)',
-              showHero && !activeArtist
-                ? 'linear-gradient(180deg, #050505 0%, #101215 10%, #1a1d22 24%, #1c1f24 46%, #181a1f 78%, #09090b 100%)'
-                : 'linear-gradient(180deg, #16181c 0%, #1c1f24 34%, #181a1f 74%, #09090b 100%)',
-            ].join(', '),
-          }}
-        />
-        {/* Coarse granite mineral clouds & veining */}
-        <svg
-          aria-hidden="true"
-          className="pointer-events-none select-none absolute inset-0 w-full h-full opacity-[0.22] mix-blend-soft-light"
-        >
-          <filter id={`wall-granite-vein-${wallNoiseId}`}>
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.065"
-              numOctaves="4"
-              seed="14"
-              stitchTiles="stitch"
-            />
-            <feColorMatrix type="saturate" values="0" />
-            <feComponentTransfer>
-              <feFuncR type="linear" slope="1.9" intercept="-0.4" />
-              <feFuncG type="linear" slope="1.9" intercept="-0.4" />
-              <feFuncB type="linear" slope="1.9" intercept="-0.4" />
-            </feComponentTransfer>
-          </filter>
-          <rect
-            width="100%"
-            height="100%"
-            filter={`url(#wall-granite-vein-${wallNoiseId})`}
-          />
-        </svg>
-        {/* Fine crystalline quartz / mica granite flecks */}
-        <svg
-          aria-hidden="true"
-          className="pointer-events-none select-none absolute inset-0 w-full h-full opacity-[0.19] mix-blend-screen"
-        >
-          <filter id={`wall-granite-fleck-${wallNoiseId}`}>
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.72"
-              numOctaves="2"
-              seed="7"
-              stitchTiles="stitch"
-            />
-            <feColorMatrix type="saturate" values="0" />
-            <feComponentTransfer>
-              <feFuncR type="discrete" tableValues="0 0 0 0 0.16 0.45" />
-              <feFuncG type="discrete" tableValues="0 0 0 0 0.16 0.45" />
-              <feFuncB type="discrete" tableValues="0 0 0 0 0.18 0.48" />
-            </feComponentTransfer>
-          </filter>
-          <rect
-            width="100%"
-            height="100%"
-            filter={`url(#wall-granite-fleck-${wallNoiseId})`}
-          />
-        </svg>
-
-        {/* Top seamless #050505 -> granite dissolve over all stone & noise layers */}
-        {showHero && !activeArtist && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-72 sm:h-80 z-[5]"
-            style={{
-              background:
-                'linear-gradient(to bottom, #050505 0%, rgba(5,5,5,0.92) 22%, rgba(5,5,5,0.55) 56%, rgba(5,5,5,0) 100%)',
-            }}
-          />
-        )}
 
         <div
           className={`relative z-10 max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 ${
