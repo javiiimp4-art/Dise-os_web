@@ -327,13 +327,13 @@ export function PosterRingHero({
         )}
       </div>
 
-      {/* Seamless atmospheric gradient flowing into the granite wall below */}
+      {/* Seamless atmospheric fade into #050505 before the granite wall fades in below */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 h-44 z-20"
         style={{
           background:
-            'linear-gradient(to bottom, rgba(5,5,5,0) 0%, rgba(12,13,16,0.72) 55%, #16181c 100%)',
+            'linear-gradient(to bottom, rgba(5,5,5,0) 0%, rgba(5,5,5,0.72) 58%, #050505 100%)',
         }}
       />
 

@@ -101,7 +101,7 @@ export function StorefrontPage({
       <main
         id="catalogo"
         data-testid="gallery-wall"
-        className="relative overflow-hidden scroll-mt-16 bg-[#16181c] text-[#F5F5F4]"
+        className="relative overflow-hidden scroll-mt-16 bg-[#050505] text-[#F5F5F4]"
       >
         {/* Honed dark granite mineral depth + overhead gallery spotlights */}
         <div
@@ -109,11 +109,13 @@ export function StorefrontPage({
           className="pointer-events-none absolute inset-0"
           style={{
             background: [
-              'radial-gradient(ellipse 68% 28% at 50% 4%, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 72%)',
-              'radial-gradient(ellipse 52% 38% at 20% 34%, rgba(220,226,238,0.05) 0%, transparent 72%)',
-              'radial-gradient(ellipse 52% 38% at 80% 42%, rgba(220,226,238,0.045) 0%, transparent 72%)',
-              'radial-gradient(ellipse 64% 40% at 50% 78%, rgba(220,226,238,0.04) 0%, transparent 72%)',
-              'linear-gradient(180deg, #16181c 0%, #1c1f24 34%, #181a1f 74%, #0b0b0d 100%)',
+              'radial-gradient(ellipse 68% 28% at 50% 10%, rgba(255,255,255,0.075) 0%, rgba(255,255,255,0) 72%)',
+              'radial-gradient(ellipse 52% 38% at 20% 36%, rgba(220,226,238,0.05) 0%, transparent 72%)',
+              'radial-gradient(ellipse 52% 38% at 80% 44%, rgba(220,226,238,0.045) 0%, transparent 72%)',
+              'radial-gradient(ellipse 64% 40% at 50% 80%, rgba(220,226,238,0.04) 0%, transparent 72%)',
+              showHero && !activeArtist
+                ? 'linear-gradient(180deg, #050505 0%, #101215 10%, #1a1d22 24%, #1c1f24 46%, #181a1f 78%, #09090b 100%)'
+                : 'linear-gradient(180deg, #16181c 0%, #1c1f24 34%, #181a1f 74%, #09090b 100%)',
             ].join(', '),
           }}
         />
@@ -170,9 +172,21 @@ export function StorefrontPage({
           />
         </svg>
 
+        {/* Top seamless #050505 -> granite dissolve over all stone & noise layers */}
+        {showHero && !activeArtist && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-72 sm:h-80 z-[5]"
+            style={{
+              background:
+                'linear-gradient(to bottom, #050505 0%, rgba(5,5,5,0.92) 22%, rgba(5,5,5,0.55) 56%, rgba(5,5,5,0) 100%)',
+            }}
+          />
+        )}
+
         <div
           className={`relative z-10 max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 ${
-            showHero && !activeArtist ? 'pt-14 sm:pt-20' : 'pt-24 sm:pt-28'
+            showHero && !activeArtist ? 'pt-28 sm:pt-36' : 'pt-24 sm:pt-28'
           } pb-20`}
         >
           {!activeArtist && (
