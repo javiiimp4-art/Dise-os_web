@@ -5,7 +5,11 @@ import { PosterCard } from '../components/PosterCard';
 import { SRA3PosterFrame } from '../components/SRA3PosterFrame';
 import { useStore } from '../context/StoreContext';
 import { usePageMeta } from '../lib/seo';
-import { formatEuro, STANDARD_POSTER_SIZE } from '../lib/storeUtils';
+import {
+  formatEuro,
+  getPosterCreatorHandle,
+  STANDARD_POSTER_SIZE,
+} from '../lib/storeUtils';
 
 export function ProductDetailPage() {
   const { productSlug, artistSlug } = useParams<{
@@ -76,6 +80,7 @@ export function ProductDetailPage() {
     );
   }
 
+  const creatorHandle = getPosterCreatorHandle(product);
   const inCartQty = cart
     .filter((item) => item.productId === product.id)
     .reduce((sum, item) => sum + item.quantity, 0);
@@ -140,8 +145,8 @@ export function ProductDetailPage() {
             <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-white leading-tight [text-wrap:balance]">
               {product.name}
             </h1>
-            <p className="text-sm font-medium text-white/60">
-              By @javii.designs
+            <p className="text-sm font-medium text-white/70">
+              Artista: {creatorHandle}
             </p>
             <div className="pt-3 flex items-baseline justify-between gap-4">
               <span className="font-num text-2xl font-semibold text-white">
@@ -159,6 +164,8 @@ export function ProductDetailPage() {
 
           {/* Specifications */}
           <dl className="grid grid-cols-2 gap-y-3 text-sm border-b border-white/10 pb-6">
+            <dt className="text-white/55">Artista</dt>
+            <dd className="text-white font-medium text-right">{creatorHandle}</dd>
             <dt className="text-white/55">Tamaño único</dt>
             <dd className="font-num text-xs sm:text-sm text-white text-right">
               {STANDARD_POSTER_SIZE}

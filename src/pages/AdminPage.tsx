@@ -17,8 +17,9 @@ import { SRA3PosterFrame } from '../components/SRA3PosterFrame';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { INITIAL_PRODUCTS } from '../lib/seedData';
 import { usePageMeta } from '../lib/seo';
-import { formatEuro, slugify } from '../lib/storeUtils';
+import { formatEuro, getPosterCreatorHandle, slugify } from '../lib/storeUtils';
 import type {
   Artist,
   Order,
@@ -78,6 +79,7 @@ export function AdminPage() {
   const [pName, setPName] = useState('');
   const [pSlug, setPSlug] = useState('');
   const [pArtistId, setPArtistId] = useState('');
+  const [pCreatorHandle, setPCreatorHandle] = useState('@javii.designs');
   const [pCategory, setPCategory] = useState('Diseño Gráfico');
   const [pTags, setPTags] = useState('edición limitada');
   const [pPrice, setPPrice] = useState('10');
@@ -167,6 +169,7 @@ export function AdminPage() {
     setPName('');
     setPSlug('');
     setPArtistId(artists[0]?.id || '');
+    setPCreatorHandle('@javii.designs');
     setPCategory('Diseño Gráfico');
     setPTags('edición limitada');
     setPPrice('10');
@@ -264,6 +267,7 @@ export function AdminPage() {
           artistId: selectedArtist.id,
           artistName: selectedArtist.name,
           artistSlug: selectedArtist.slug,
+          creatorHandle: pCreatorHandle.trim() || '@javii.designs',
           category: pCategory.trim() || 'Diseño Gráfico',
           tags,
           description: pDescription.trim(),
@@ -282,6 +286,7 @@ export function AdminPage() {
           artistId: selectedArtist.id,
           artistName: selectedArtist.name,
           artistSlug: selectedArtist.slug,
+          creatorHandle: pCreatorHandle.trim() || '@javii.designs',
           category: pCategory.trim() || 'Diseño Gráfico',
           tags,
           description: pDescription.trim(),
@@ -309,6 +314,7 @@ export function AdminPage() {
     setPName(product.name);
     setPSlug(product.slug);
     setPArtistId(product.artistId);
+    setPCreatorHandle(getPosterCreatorHandle(product));
     setPCategory(product.category || 'Diseño Gráfico');
     setPTags((product.tags || []).join(', '));
     setPPrice(String(product.price));
@@ -483,6 +489,10 @@ export function AdminPage() {
   }
 
   const displayProducts = isSeedPreview ? products : adminProducts;
+  const existingAdminProductIds = new Set(adminProducts.map((p) => p.id));
+  const missingSeedCount = INITIAL_PRODUCTS.filter(
+    (p) => !existingAdminProductIds.has(p.id)
+  ).length;
 
   return (
     <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 pt-24 pb-16 space-y-8 text-[#F5F5F4]">
@@ -517,15 +527,17 @@ export function AdminPage() {
         )}
       </div>
 
-      {/* Seed Banner if Firestore not yet initialized */}
-      {isSeedPreview && (
+      {/* Seed / Sync Banner if Firestore not yet initialized or missing new seed posters */}
+      {(isSeedPreview || missingSeedCount > 0) && (
         <div className="rounded-2xl border border-white/15 bg-[#0E0E11] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <p className="text-sm font-semibold text-white">
-              Base de datos lista para inicializar
+              {isSeedPreview
+                ? 'Base de datos lista para inicializar'
+                : `Hay ${missingSeedCount} pósters nuevos listos para sincronizar`}
             </p>
             <p className="text-xs text-white/60 mt-0.5">
-              Guarda los artistas iniciales (La Pantera, Yung Beef, Jay Wheeler, Clarent, Beny Jr) y tus pósters base en Firestore para editarlos libremente.
+              Guarda los pósters de @javii.designs y @jaime.stud junto con sus artistas en Firestore para editarlos libremente.
             </p>
           </div>
           <button
@@ -533,7 +545,7 @@ export function AdminPage() {
             onClick={() => void seedInitialCatalog().then(() => loadAdminData())}
             className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-white text-[#0A0A0A] hover:bg-white/90 whitespace-nowrap shrink-0"
           >
-            Inicializar catálogo en Firestore
+            {isSeedPreview ? 'Inicializar catálogo en Firestore' : 'Sincronizar pósters nuevos'}
           </button>
         </div>
       )}
@@ -754,6 +766,25 @@ export function AdminPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
+                <label htmlFor="prod-creator" className="block text-xs font-medium text-white/80">
+                  Diseñador (Instagram)
+                </label>
+                <select
+                  id="prod-creator"
+                  value={pCreatorHandle}
+                  onChange={(e) => setPCreatorHandle(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl text-sm border border-white/15 bg-[#141418] text-white focus:outline-none focus:border-white/50"
+                >
+                  <option value="@javii.designs" className="bg-[#111114] text-white">
+                    @javii.designs
+                  </option>
+                  <option value="@jaime.stud" className="bg-[#111114] text-white">
+                    @jaime.stud
+                  </option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
                 <label htmlFor="prod-category" className="block text-xs font-medium text-white/80">
                   Categoría
                 </label>
@@ -765,19 +796,19 @@ export function AdminPage() {
                   className={INPUT_CLS}
                 />
               </div>
+            </div>
 
-              <div className="space-y-1">
-                <label htmlFor="prod-tags" className="block text-xs font-medium text-white/80">
-                  Tags (separados por coma)
-                </label>
-                <input
-                  id="prod-tags"
-                  type="text"
-                  value={pTags}
-                  onChange={(e) => setPTags(e.target.value)}
-                  className={INPUT_CLS}
-                />
-              </div>
+            <div className="space-y-1">
+              <label htmlFor="prod-tags" className="block text-xs font-medium text-white/80">
+                Tags (separados por coma)
+              </label>
+              <input
+                id="prod-tags"
+                type="text"
+                value={pTags}
+                onChange={(e) => setPTags(e.target.value)}
+                className={INPUT_CLS}
+              />
             </div>
 
             <div className="space-y-1">

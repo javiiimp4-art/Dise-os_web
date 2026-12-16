@@ -536,6 +536,12 @@ export function createApp() {
       '/posters/jay-wheeler',
       '/posters/clarent',
       '/posters/beny-jr',
+      '/posters/dano',
+      '/posters/juicy-bae',
+      '/posters/lia-kali',
+      '/posters/dellafuente',
+      '/posters/rosalia',
+      '/posters/hoke',
     ];
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">

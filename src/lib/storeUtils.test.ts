@@ -6,6 +6,7 @@ import {
   computeTiltTransform,
   filterProducts,
   findCartItemIndex,
+  getPosterCreatorHandle,
   getPosterSizeOptions,
   slugify,
   validateShippingAddress,
@@ -156,5 +157,24 @@ test('findCartItemIndex distinguishes items by productId and size', () => {
   assert.equal(findCartItemIndex(items, 'p2', '32 × 45 cm'), 1);
   assert.equal(findCartItemIndex(items, 'p1', '50 × 70 cm'), -1);
   assert.equal(findCartItemIndex(items, 'p1'), 0);
+});
+
+test('getPosterCreatorHandle returns explicit handle or derives creator correctly', () => {
+  assert.equal(
+    getPosterCreatorHandle({ creatorHandle: '@jaime.stud', image: '/x.jpg', tags: [] }),
+    '@jaime.stud'
+  );
+  assert.equal(
+    getPosterCreatorHandle({ creatorHandle: 'javii.designs', image: '/x.jpg', tags: [] }),
+    '@javii.designs'
+  );
+  assert.equal(
+    getPosterCreatorHandle({ image: '/src/assets/images/jaime-dano.jpg', tags: [] }),
+    '@jaime.stud'
+  );
+  assert.equal(
+    getPosterCreatorHandle({ image: '/src/assets/images/la-pantera-poster-2027.jpg', tags: [] }),
+    '@javii.designs'
+  );
 });
 

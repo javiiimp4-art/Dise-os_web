@@ -15,7 +15,7 @@ interface StorefrontPageProps {
   showHero?: boolean;
 }
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 24;
 
 export function StorefrontPage({
   searchQuery,
@@ -276,7 +276,7 @@ export function StorefrontPage({
                   )}
                 </div>
 
-                <div className="hidden lg:flex items-center gap-1 rounded-xl border border-white/10 p-1 bg-black/35 backdrop-blur-sm">
+                <div className="hidden lg:flex flex-wrap items-center gap-1 rounded-xl border border-white/10 p-1 bg-black/35 backdrop-blur-sm">
                   <button
                     type="button"
                     onClick={() => selectArtist('todos')}

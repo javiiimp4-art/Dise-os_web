@@ -84,7 +84,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'name', 'slug', 'artistId', 'artistName', 'artistSlug',
-          'category', 'tags', 'description', 'price', 'image',
+          'creatorHandle', 'category', 'tags', 'description', 'price', 'image',
           'size', 'stock', 'available', 'createdAt', 'updatedAt'
         ]) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 160 &&
@@ -92,6 +92,7 @@ service cloud.firestore {
         isValidId(data.artistId) &&
         data.artistName is string && data.artistName.size() >= 1 && data.artistName.size() <= 120 &&
         isValidSlug(data.artistSlug) &&
+        (!('creatorHandle' in data) || (data.creatorHandle is string && data.creatorHandle.size() >= 1 && data.creatorHandle.size() <= 80)) &&
         (!('category' in data) || (data.category is string && data.category.size() <= 80)) &&
         (!('tags' in data) || (
           data.tags is list &&
@@ -218,7 +219,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'name', 'slug', 'artistId', 'artistName', 'artistSlug',
-          'category', 'tags', 'description', 'price', 'image',
+          'creatorHandle', 'category', 'tags', 'description', 'price', 'image',
           'size', 'stock', 'available', 'updatedAt'
         ]);
       allow delete: if isValidId(productId) && isAdmin();

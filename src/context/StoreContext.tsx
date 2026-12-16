@@ -149,8 +149,40 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           setIsSeedPreview(false);
         }
       } else {
-        setArtists(loadedArtists);
-        setProducts(loadedProducts);
+        // If Firestore was seeded before the new @jaime.stud batch, merge unseeded seed items into storefront view
+        const hasNewJaimeBatch = loadedProducts.some((p) =>
+          p.image.includes('jaime-')
+        );
+        if (!includeUnavailable && !hasNewJaimeBatch) {
+          const existingArtistIds = new Set(loadedArtists.map((a) => a.id));
+          const existingProductIds = new Set(loadedProducts.map((p) => p.id));
+          const mergedArtists = [
+            ...loadedArtists,
+            ...INITIAL_ARTISTS.filter((a) => !existingArtistIds.has(a.id)),
+          ].sort((a, b) => {
+            const oa = artistOrder.get(a.slug) ?? Number.MAX_SAFE_INTEGER;
+            const ob = artistOrder.get(b.slug) ?? Number.MAX_SAFE_INTEGER;
+            if (oa !== ob) return oa - ob;
+            return a.name.localeCompare(b.name, 'es');
+          });
+          const mergedProducts = [
+            ...loadedProducts,
+            ...INITIAL_PRODUCTS.filter((p) => !existingProductIds.has(p.id)),
+          ].sort((a, b) => {
+            const aa = artistOrder.get(a.artistSlug) ?? Number.MAX_SAFE_INTEGER;
+            const ab = artistOrder.get(b.artistSlug) ?? Number.MAX_SAFE_INTEGER;
+            if (aa !== ab) return aa - ab;
+            const pa = productOrder.get(a.slug) ?? Number.MAX_SAFE_INTEGER;
+            const pb = productOrder.get(b.slug) ?? Number.MAX_SAFE_INTEGER;
+            if (pa !== pb) return pa - pb;
+            return a.name.localeCompare(b.name, 'es');
+          });
+          setArtists(mergedArtists);
+          setProducts(mergedProducts);
+        } else {
+          setArtists(loadedArtists);
+          setProducts(loadedProducts);
+        }
         setIsSeedPreview(false);
       }
     } catch (error) {
@@ -170,8 +202,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const seedInitialCatalog = useCallback(async () => {
     try {
+      const [existingArtistsSnap, existingProductsSnap] = await Promise.all([
+        getDocs(query(collection(db, 'artists'), limit(200))),
+        getDocs(query(collection(db, 'products'), limit(300))),
+      ]);
+      const existingArtistIds = new Set(existingArtistsSnap.docs.map((d) => d.id));
+      const existingProductIds = new Set(existingProductsSnap.docs.map((d) => d.id));
+
       const batch = writeBatch(db);
       for (const artist of INITIAL_ARTISTS) {
+        if (existingArtistIds.has(artist.id)) continue;
         batch.set(doc(db, 'artists', artist.id), {
           name: artist.name,
           slug: artist.slug,
@@ -182,12 +222,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         });
       }
       for (const product of INITIAL_PRODUCTS) {
+        if (existingProductIds.has(product.id)) continue;
         batch.set(doc(db, 'products', product.id), {
           name: product.name,
           slug: product.slug,
           artistId: product.artistId,
           artistName: product.artistName,
           artistSlug: product.artistSlug,
+          creatorHandle: product.creatorHandle || '@javii.designs',
           category: product.category || 'Diseño Gráfico',
           tags: product.tags || [],
           description: product.description || '',

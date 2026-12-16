@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Minus, Plus, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
-import { formatEuro, STANDARD_POSTER_SIZE } from '../lib/storeUtils';
+import {
+  formatEuro,
+  getPosterCreatorHandle,
+  STANDARD_POSTER_SIZE,
+} from '../lib/storeUtils';
 import type { Product } from '../lib/types';
 import { SRA3PosterFrame } from './SRA3PosterFrame';
 
@@ -34,6 +38,7 @@ export function PosterDetailModal({ product, onClose }: PosterDetailModalProps) 
 
   if (!product) return null;
 
+  const creatorHandle = getPosterCreatorHandle(product);
   const inCartForProduct = cart
     .filter((item) => item.productId === product.id)
     .reduce((sum, item) => sum + item.quantity, 0);
@@ -56,7 +61,7 @@ export function PosterDetailModal({ product, onClose }: PosterDetailModalProps) 
         {/* Mobile Pinned Header with Always-Visible Close Button */}
         <div className="md:hidden flex items-center justify-between gap-3 px-4 py-2.5 border-b border-white/10 bg-[#0B0B0D] shrink-0">
           <span className="text-xs font-medium text-white/70 truncate">
-            Colección {product.artistName} · By @javii.designs
+            Colección {product.artistName} · Artista: {creatorHandle}
           </span>
           <button
             type="button"
@@ -79,9 +84,9 @@ export function PosterDetailModal({ product, onClose }: PosterDetailModalProps) 
         </button>
 
         {/* Modal Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 md:p-8 flex flex-col justify-between gap-3 md:grid md:grid-cols-12 md:gap-9 md:items-center">
+        <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 md:p-8 flex flex-col justify-between gap-2.5 md:grid md:grid-cols-12 md:gap-9 md:items-center">
           {/* Left: Physical Print Preview */}
-          <div className="w-[min(48vw,27dvh)] md:w-full md:max-w-[320px] md:col-span-5 mx-auto shrink-0">
+          <div className="w-[min(45vw,24dvh)] md:w-full md:max-w-[320px] md:col-span-5 mx-auto shrink-0">
             <SRA3PosterFrame
               src={product.image}
               alt={`${product.name} — ${product.artistName}`}
@@ -92,10 +97,10 @@ export function PosterDetailModal({ product, onClose }: PosterDetailModalProps) 
           </div>
 
           {/* Right: Clean Title, Price, Fixed 32×45 cm Specs & Add to Cart */}
-          <div className="md:col-span-7 space-y-2.5 md:space-y-5 min-w-0">
+          <div className="md:col-span-7 space-y-2 md:space-y-5 min-w-0">
             <div className="space-y-1 md:space-y-1.5 md:pr-10">
               <p className="hidden md:block text-xs font-medium text-white/55">
-                Colección {product.artistName} · By @javii.designs
+                Colección {product.artistName} · Artista: {creatorHandle}
               </p>
               <h2 className="font-display text-lg sm:text-3xl font-semibold tracking-tight text-white leading-tight [text-wrap:balance]">
                 {product.name}
@@ -103,7 +108,7 @@ export function PosterDetailModal({ product, onClose }: PosterDetailModalProps) 
             </div>
 
             {/* Price & Availability */}
-            <div className="flex items-baseline justify-between gap-4 border-y border-white/10 py-2.5 md:py-4">
+            <div className="flex items-baseline justify-between gap-4 border-y border-white/10 py-2 md:py-4">
               <span
                 data-testid="modal-dynamic-price"
                 className="font-num text-xl md:text-2xl font-semibold text-white"
@@ -116,7 +121,11 @@ export function PosterDetailModal({ product, onClose }: PosterDetailModalProps) 
             </div>
 
             {/* Fixed Format & Specifications */}
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 md:gap-y-2.5 text-xs md:text-sm text-white/65">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 md:gap-y-2.5 text-xs md:text-sm text-white/65">
+              <dt>Artista</dt>
+              <dd className="text-right text-white font-medium">
+                {creatorHandle}
+              </dd>
               <dt>Tamaño único</dt>
               <dd className="text-right font-num text-white font-medium">
                 {STANDARD_POSTER_SIZE}

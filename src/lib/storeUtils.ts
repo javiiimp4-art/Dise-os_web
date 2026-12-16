@@ -115,6 +115,7 @@ export function filterProducts(products: Product[], options: ProductFilterOption
     const haystack = [
       product.name,
       product.artistName,
+      product.creatorHandle ?? '',
       product.category ?? '',
       product.description ?? '',
       ...(product.tags ?? []),
@@ -237,6 +238,22 @@ export function getPosterSizeOptions(
       price: Number(safeBase.toFixed(2)),
     },
   ];
+}
+
+export function getPosterCreatorHandle(
+  product: Pick<Product, 'creatorHandle' | 'image' | 'tags'>
+): string {
+  if (product.creatorHandle && product.creatorHandle.trim()) {
+    const clean = product.creatorHandle.trim();
+    return clean.startsWith('@') ? clean : `@${clean}`;
+  }
+  if (
+    product.image.includes('jaime-') ||
+    (product.tags || []).some((t) => t.toLowerCase().includes('jaime.stud'))
+  ) {
+    return '@jaime.stud';
+  }
+  return '@javii.designs';
 }
 
 export function findCartItemIndex(

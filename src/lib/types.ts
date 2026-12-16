@@ -27,6 +27,7 @@ export interface Product {
   artistId: string;
   artistName: string;
   artistSlug: string;
+  creatorHandle?: string;
   category?: string;
   tags?: string[];
   description?: string;
