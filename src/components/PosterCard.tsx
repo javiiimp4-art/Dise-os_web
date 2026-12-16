@@ -26,7 +26,7 @@ export function PosterCard({ product, priority = false, onSelect }: PosterCardPr
         type="button"
         onClick={handleClick}
         aria-label={`${product.name} — ${product.artistName}. Abrir información y compra`}
-        className="w-full block p-0 border-0 bg-transparent text-left cursor-pointer transition-transform duration-300 ease-out hover:-translate-y-1.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+        className="w-full block p-0 border-0 bg-transparent text-left cursor-pointer transition-[filter] duration-200 ease-out group-hover:brightness-[1.05] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
       >
         <SRA3PosterFrame
           src={product.image}

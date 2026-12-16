@@ -56,13 +56,23 @@ export function PosterRingHero({
   const [, setFrontIndex] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [isHeroVisible, setIsHeroVisible] = useState(true);
+  const [entered, setEntered] = useState(false);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => setReducedMotion(mq.matches);
+    const sync = () => {
+      setReducedMotion(mq.matches);
+      if (mq.matches) setEntered(true);
+    };
     sync();
     mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
+    const raf1 = requestAnimationFrame(() => {
+      requestAnimationFrame(() => setEntered(true));
+    });
+    return () => {
+      mq.removeEventListener('change', sync);
+      cancelAnimationFrame(raf1);
+    };
   }, []);
 
   useEffect(() => {
@@ -224,17 +234,19 @@ export function PosterRingHero({
       {/* Subtle overhead ambient glow on #050505 */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
+        className={`pointer-events-none absolute inset-0 transition-opacity duration-1000 ease-out ${
+          entered ? 'opacity-100' : 'opacity-0'
+        }`}
         style={{
           background:
             'radial-gradient(ellipse 62% 50% at 50% 48%, rgba(255, 255, 255, 0.065) 0%, rgba(5, 5, 5, 0) 74%)',
         }}
       />
 
-      {/* Top clearance for fixed translucent dark header */}
-      <div className="h-16 shrink-0" />
+      {/* Top breathing room while header is hidden over the 3D carousel */}
+      <div className="h-6 shrink-0" />
 
-      {/* 3D Orbital Stage — Clean frameless posters only, zero borders or overlay buttons */}
+      {/* 3D Orbital Stage — Clean frameless & watermark-free posters */}
       <div
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -244,7 +256,11 @@ export function PosterRingHero({
           perspective: `${layout.perspective}px`,
           touchAction: 'pan-y',
         }}
-        className="relative flex-1 flex items-center justify-center cursor-grab active:cursor-grabbing z-10"
+        className={`relative flex-1 flex items-center justify-center cursor-grab active:cursor-grabbing z-10 transition-[opacity,transform] duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          entered
+            ? 'opacity-100 translate-y-0 scale-100'
+            : 'opacity-0 translate-y-4 scale-[0.95]'
+        }`}
       >
         {ringProducts.length > 0 && (
           <div
@@ -300,6 +316,7 @@ export function PosterRingHero({
                       alt={`${product.name} — ${product.artistName}`}
                       interactiveTilt={false}
                       variant="frameless"
+                      showWatermark={false}
                       priority
                     />
                   </button>
@@ -310,25 +327,29 @@ export function PosterRingHero({
         )}
       </div>
 
-      {/* Seamless atmospheric gradient flowing into the dark architectural wall below */}
+      {/* Seamless atmospheric gradient flowing into the granite wall below */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-0 h-44 z-20"
         style={{
           background:
-            'linear-gradient(to bottom, rgba(5,5,5,0) 0%, rgba(8,8,10,0.68) 55%, #0c0c0e 100%)',
+            'linear-gradient(to bottom, rgba(5,5,5,0) 0%, rgba(12,13,16,0.72) 55%, #16181c 100%)',
         }}
       />
 
       {/* Minimal scroll cue centered inside the bottom gradient */}
-      <div className="relative z-30 pb-6 flex justify-center">
+      <div
+        className={`relative z-30 pb-6 flex justify-center transition-[opacity,transform] duration-700 delay-300 ease-out ${
+          entered ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
+        }`}
+      >
         <button
           type="button"
           onClick={onScrollToCatalog}
-          aria-label="Deslizar hacia la pared de pósters"
-          className="group inline-flex flex-col items-center gap-1 text-xs text-white/55 hover:text-white transition-colors py-1.5 px-4"
+          aria-label="Ir a comprar a la pared de pósters"
+          className="group inline-flex flex-col items-center gap-1 text-xs font-medium tracking-wide text-white/65 hover:text-white transition-colors py-1.5 px-4"
         >
-          <span>Explorar pared</span>
+          <span>Comprar</span>
           <ChevronDown
             className="w-4 h-4 transition-transform duration-200 group-hover:translate-y-0.5"
             strokeWidth={1.75}

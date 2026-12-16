@@ -9,6 +9,7 @@ interface SRA3PosterFrameProps {
   interactiveTilt?: boolean;
   compact?: boolean;
   variant?: 'default' | 'frameless' | 'wall-mounted';
+  showWatermark?: boolean;
   className?: string;
 }
 
@@ -19,6 +20,7 @@ export function SRA3PosterFrame({
   interactiveTilt = true,
   compact = false,
   variant = 'default',
+  showWatermark = true,
   className = '',
 }: SRA3PosterFrameProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -88,10 +90,8 @@ export function SRA3PosterFrame({
   };
 
   const radiusClass =
-    variant === 'frameless'
+    variant === 'frameless' || variant === 'wall-mounted'
       ? 'rounded-none'
-      : variant === 'wall-mounted'
-      ? 'rounded-[2px]'
       : compact
       ? 'rounded-xl'
       : 'rounded-2xl';
@@ -100,9 +100,7 @@ export function SRA3PosterFrame({
     variant === 'frameless'
       ? '0 22px 48px -14px rgba(0, 0, 0, 0.92)'
       : variant === 'wall-mounted'
-      ? isHovering
-        ? '0 3px 6px rgba(0,0,0,0.92), 0 26px 46px -8px rgba(0,0,0,0.95), 0 54px 90px -18px rgba(0,0,0,0.9)'
-        : '0 2px 4px rgba(0,0,0,0.92), 0 18px 34px -8px rgba(0,0,0,0.92), 0 40px 72px -16px rgba(0,0,0,0.88)'
+      ? '0 1px 2px rgba(0,0,0,0.96), 4px 6px 12px -2px rgba(0,0,0,0.84), 8px 14px 22px -6px rgba(0,0,0,0.72)'
       : isHovering && tiltEnabled
       ? '0 20px 44px -12px rgba(0, 0, 0, 0.68)'
       : '0 12px 28px -12px rgba(0, 0, 0, 0.55)';
@@ -114,12 +112,22 @@ export function SRA3PosterFrame({
       onPointerLeave={handlePointerLeave}
       className={`relative w-full aspect-[32/45] ${radiusClass} ${className}`}
     >
-      {/* Subtle 3D paper-edge thickness offset for mounted wall prints */}
+      {/* Realistic subtle corner-curl contact shadows so paper feels physically glued onto granite stone */}
       {variant === 'wall-mounted' && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-[1px] rounded-[3px] bg-gradient-to-br from-white/15 via-white/[0.03] to-black/95"
-        />
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-[3px] left-2 w-[36%] h-3 bg-black/75 blur-[3px] -rotate-[1.6deg]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-[3px] right-2 w-[36%] h-3 bg-black/75 blur-[3px] rotate-[1.6deg]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -inset-[1px] bg-gradient-to-br from-white/25 via-white/[0.04] to-black/95"
+          />
+        </>
       )}
 
       <div
@@ -151,52 +159,54 @@ export function SRA3PosterFrame({
                 draggable={false}
               />
 
-              {/* Diagonal attribution watermark */}
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 320 450"
-                preserveAspectRatio="xMidYMid meet"
-                className="pointer-events-none select-none absolute inset-0 w-full h-full z-10"
-              >
-                <g transform="translate(160 225) rotate(-54.58)" opacity="0.4">
-                  <text
-                    x="-118"
-                    y="0"
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fontFamily="'DM Sans', system-ui, sans-serif"
-                    fontWeight="700"
-                    fontSize="31"
-                    fill="#FFFFFF"
-                  >
-                    @javii.designs
-                  </text>
-                  <text
-                    x="126"
-                    y="0"
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                    fontFamily="'DM Sans', system-ui, sans-serif"
-                    fontWeight="700"
-                    fontSize="31"
-                    fill="#FFFFFF"
-                  >
-                    @jaime.stud
-                  </text>
-                </g>
-              </svg>
+              {/* Diagonal attribution watermark (omitted in 3D hero carousel) */}
+              {showWatermark && (
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 320 450"
+                  preserveAspectRatio="xMidYMid meet"
+                  className="pointer-events-none select-none absolute inset-0 w-full h-full z-10"
+                >
+                  <g transform="translate(160 225) rotate(-54.58)" opacity="0.4">
+                    <text
+                      x="-118"
+                      y="0"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontFamily="'DM Sans', system-ui, sans-serif"
+                      fontWeight="700"
+                      fontSize="31"
+                      fill="#FFFFFF"
+                    >
+                      @javii.designs
+                    </text>
+                    <text
+                      x="126"
+                      y="0"
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontFamily="'DM Sans', system-ui, sans-serif"
+                      fontWeight="700"
+                      fontSize="31"
+                      fill="#FFFFFF"
+                    >
+                      @jaime.stud
+                    </text>
+                  </g>
+                </svg>
+              )}
 
               {/* Matte fine-art paper micro-grain & physical overhead gallery light falloff */}
               {variant === 'wall-mounted' && (
                 <>
                   <svg
                     aria-hidden="true"
-                    className="pointer-events-none select-none absolute inset-0 w-full h-full z-20 opacity-[0.045] mix-blend-overlay"
+                    className="pointer-events-none select-none absolute inset-0 w-full h-full z-20 opacity-[0.06] mix-blend-overlay"
                   >
                     <filter id={`paper-grain-${grainId}`}>
                       <feTurbulence
                         type="fractalNoise"
-                        baseFrequency="0.9"
+                        baseFrequency="0.85"
                         numOctaves="2"
                         stitchTiles="stitch"
                       />
@@ -213,9 +223,9 @@ export function SRA3PosterFrame({
                     className="pointer-events-none absolute inset-0 z-20"
                     style={{
                       background:
-                        'linear-gradient(168deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 36%, rgba(0,0,0,0.09) 100%)',
+                        'linear-gradient(168deg, rgba(255,255,255,0.055) 0%, rgba(255,255,255,0) 34%, rgba(0,0,0,0.12) 100%)',
                       boxShadow:
-                        'inset 0 1px 0 rgba(255,255,255,0.14), inset 0 -1px 0 rgba(0,0,0,0.55)',
+                        'inset 0 1px 0 rgba(255,255,255,0.22), inset 1px 0 0 rgba(255,255,255,0.1), inset 0 -1px 0 rgba(0,0,0,0.65)',
                     }}
                   />
                 </>

@@ -35,12 +35,31 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
   const [searchOpen, setSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [socialMenuOpen, setSocialMenuOpen] = useState(false);
+  const [scrolledPastCarousel, setScrolledPastCarousel] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const socialMenuRef = useRef<HTMLDivElement | null>(null);
   const location = useLocation();
   const navigate = useNavigate();
 
   const isHomeHero = location.pathname === '/';
+
+  useEffect(() => {
+    const syncScroll = () => {
+      if (!isHomeHero) {
+        setScrolledPastCarousel(true);
+        return;
+      }
+      const threshold = Math.max(240, window.innerHeight * 0.56);
+      setScrolledPastCarousel(window.scrollY >= threshold);
+    };
+    syncScroll();
+    window.addEventListener('scroll', syncScroll, { passive: true });
+    window.addEventListener('resize', syncScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', syncScroll);
+      window.removeEventListener('resize', syncScroll);
+    };
+  }, [isHomeHero]);
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -80,6 +99,9 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
     }
   };
 
+  const isHeaderHidden =
+    isHomeHero && !scrolledPastCarousel && !mobileMenuOpen && !searchOpen;
+
   const navLinkClass = (active: boolean) =>
     `text-sm whitespace-nowrap shrink-0 transition-colors pb-0.5 ${
       active
@@ -89,9 +111,15 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
 
   return (
     <header
+      aria-hidden={isHeaderHidden}
+      data-visible={isHeaderHidden ? 'false' : 'true'}
       className={`${
         isHomeHero ? 'fixed top-0 left-0 right-0' : 'sticky top-0'
-      } z-40 backdrop-blur-md border-b border-white/[0.08] bg-[#050505]/82 text-white transition-colors duration-200`}
+      } z-40 backdrop-blur-md border-b border-white/[0.08] bg-[#050505]/86 text-white transition-[opacity,transform,visibility] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        isHeaderHidden
+          ? 'opacity-0 -translate-y-4 pointer-events-none invisible'
+          : 'opacity-100 translate-y-0 pointer-events-auto visible'
+      }`}
     >
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-4 sm:gap-8">
         {/* Zone 1: Brand wordmark + mobile menu trigger */}

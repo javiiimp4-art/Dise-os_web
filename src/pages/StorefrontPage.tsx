@@ -97,49 +97,82 @@ export function StorefrontPage({
         />
       )}
 
-      {/* Architectural Microcement Gallery Wall */}
+      {/* Realistic Dark Granite Architectural Wall */}
       <main
         id="catalogo"
         data-testid="gallery-wall"
-        className="relative overflow-hidden scroll-mt-16 bg-[#0c0c0e] text-[#F5F5F4]"
+        className="relative overflow-hidden scroll-mt-16 bg-[#16181c] text-[#F5F5F4]"
       >
-        {/* Procedural dark microcement plaster texture + soft gallery ceiling spotlights */}
+        {/* Honed dark granite mineral depth + overhead gallery spotlights */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{
             background: [
-              'radial-gradient(ellipse 68% 28% at 50% 4%, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 70%)',
-              'radial-gradient(ellipse 52% 38% at 18% 36%, rgba(255,255,255,0.032) 0%, transparent 72%)',
-              'radial-gradient(ellipse 52% 38% at 82% 42%, rgba(255,255,255,0.03) 0%, transparent 72%)',
-              'radial-gradient(ellipse 64% 40% at 50% 78%, rgba(255,255,255,0.028) 0%, transparent 72%)',
-              'linear-gradient(180deg, #0c0c0e 0%, #121215 34%, #0f0f12 72%, #070708 100%)',
+              'radial-gradient(ellipse 68% 28% at 50% 4%, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 72%)',
+              'radial-gradient(ellipse 52% 38% at 20% 34%, rgba(220,226,238,0.05) 0%, transparent 72%)',
+              'radial-gradient(ellipse 52% 38% at 80% 42%, rgba(220,226,238,0.045) 0%, transparent 72%)',
+              'radial-gradient(ellipse 64% 40% at 50% 78%, rgba(220,226,238,0.04) 0%, transparent 72%)',
+              'linear-gradient(180deg, #16181c 0%, #1c1f24 34%, #181a1f 74%, #0b0b0d 100%)',
             ].join(', '),
           }}
         />
+        {/* Coarse granite mineral clouds & veining */}
         <svg
           aria-hidden="true"
-          className="pointer-events-none select-none absolute inset-0 w-full h-full opacity-[0.065]"
+          className="pointer-events-none select-none absolute inset-0 w-full h-full opacity-[0.22] mix-blend-soft-light"
         >
-          <filter id={`wall-microcement-${wallNoiseId}`}>
+          <filter id={`wall-granite-vein-${wallNoiseId}`}>
             <feTurbulence
               type="fractalNoise"
-              baseFrequency="0.65"
-              numOctaves="3"
+              baseFrequency="0.065"
+              numOctaves="4"
+              seed="14"
               stitchTiles="stitch"
             />
             <feColorMatrix type="saturate" values="0" />
+            <feComponentTransfer>
+              <feFuncR type="linear" slope="1.9" intercept="-0.4" />
+              <feFuncG type="linear" slope="1.9" intercept="-0.4" />
+              <feFuncB type="linear" slope="1.9" intercept="-0.4" />
+            </feComponentTransfer>
           </filter>
           <rect
             width="100%"
             height="100%"
-            filter={`url(#wall-microcement-${wallNoiseId})`}
+            filter={`url(#wall-granite-vein-${wallNoiseId})`}
+          />
+        </svg>
+        {/* Fine crystalline quartz / mica granite flecks */}
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none select-none absolute inset-0 w-full h-full opacity-[0.19] mix-blend-screen"
+        >
+          <filter id={`wall-granite-fleck-${wallNoiseId}`}>
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.72"
+              numOctaves="2"
+              seed="7"
+              stitchTiles="stitch"
+            />
+            <feColorMatrix type="saturate" values="0" />
+            <feComponentTransfer>
+              <feFuncR type="discrete" tableValues="0 0 0 0 0.16 0.45" />
+              <feFuncG type="discrete" tableValues="0 0 0 0 0.16 0.45" />
+              <feFuncB type="discrete" tableValues="0 0 0 0 0.18 0.48" />
+            </feComponentTransfer>
+          </filter>
+          <rect
+            width="100%"
+            height="100%"
+            filter={`url(#wall-granite-fleck-${wallNoiseId})`}
           />
         </svg>
 
         <div
           className={`relative z-10 max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 ${
-            showHero && !activeArtist ? 'pt-12 sm:pt-16' : 'pt-24 sm:pt-28'
+            showHero && !activeArtist ? 'pt-14 sm:pt-20' : 'pt-24 sm:pt-28'
           } pb-20`}
         >
           {!activeArtist && (
