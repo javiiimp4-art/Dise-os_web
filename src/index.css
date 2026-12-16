@@ -11,8 +11,8 @@
   html {
     font-family: var(--font-sans);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    color: #111111;
-    background-color: #ffffff;
+    color: #F5F5F4;
+    background-color: #050505;
     scroll-behavior: smooth;
   }
 

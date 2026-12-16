@@ -19,6 +19,11 @@ import type { Order, OrderItem, ShippingAddress } from '../lib/types';
 
 type AuthMode = 'login' | 'register' | 'reset';
 
+const DARK_INPUT_CLS =
+  'w-full h-11 px-3.5 rounded-xl text-sm bg-[#141418] text-white placeholder:text-white/35 border border-white/15 focus:outline-none focus:border-white/50';
+const DARK_INPUT_SM_CLS =
+  'w-full h-10 px-3.5 rounded-xl text-sm bg-[#141418] text-white placeholder:text-white/35 border border-white/15 focus:outline-none focus:border-white/50';
+
 export function AccountPage() {
   const {
     user,
@@ -218,25 +223,25 @@ export function AccountPage() {
 
   if (!authReady) {
     return (
-      <main className="max-w-[960px] mx-auto px-4 sm:px-6 py-16">
-        <div className="h-40 rounded-2xl bg-[#F7F7F5] animate-pulse" />
+      <main className="max-w-[960px] mx-auto px-4 sm:px-6 pt-28 pb-16">
+        <div className="h-40 rounded-2xl bg-white/[0.06] animate-pulse" />
       </main>
     );
   }
 
   if (!user) {
     return (
-      <main className="max-w-[520px] mx-auto px-4 sm:px-6 py-12 sm:py-16">
-        <div className="rounded-2xl border border-black/10 p-6 sm:p-8 bg-white shadow-[0_8px_30px_rgba(0,0,0,0.03)] space-y-6">
+      <main className="max-w-[520px] mx-auto px-4 sm:px-6 pt-28 pb-16 text-[#F5F5F4]">
+        <div className="rounded-2xl border border-white/12 p-6 sm:p-8 bg-[#0E0E11] shadow-[0_24px_70px_rgba(0,0,0,0.65)] space-y-6">
           <div className="space-y-1">
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111111]">
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-white">
               {mode === 'login'
                 ? 'Iniciar sesión'
                 : mode === 'register'
                 ? 'Crear cuenta'
                 : 'Recuperar contraseña'}
             </h1>
-            <p className="text-sm text-[#666664]">
+            <p className="text-sm text-white/60">
               Accede para gestionar tus pedidos, dirección de envío y pagos.
             </p>
           </div>
@@ -245,18 +250,18 @@ export function AccountPage() {
             type="button"
             disabled={submitting}
             onClick={handleGoogleSignIn}
-            className="w-full h-11 px-4 rounded-xl border border-black/15 bg-white text-sm font-semibold text-[#111111] hover:border-[#111111] transition-colors flex items-center justify-center gap-2"
+            className="w-full h-11 px-4 rounded-xl border border-white/20 bg-white/[0.04] text-sm font-semibold text-white hover:border-white hover:bg-white/[0.08] transition-colors flex items-center justify-center gap-2"
           >
             Continuar con Google
           </button>
 
           <div className="relative flex items-center py-1">
-            <div className="flex-grow border-t border-black/10" />
-            <span className="px-3 text-xs text-[#888885]">o con tu correo</span>
-            <div className="flex-grow border-t border-black/10" />
+            <div className="flex-grow border-t border-white/10" />
+            <span className="px-3 text-xs text-white/45">o con tu correo</span>
+            <div className="flex-grow border-t border-white/10" />
           </div>
 
-          <div className="flex border-b border-black/10 text-sm">
+          <div className="flex border-b border-white/10 text-sm">
             <button
               type="button"
               onClick={() => {
@@ -266,8 +271,8 @@ export function AccountPage() {
               }}
               className={`pb-2.5 pr-4 font-medium border-b-2 transition-colors ${
                 mode === 'login'
-                  ? 'border-[#111111] text-[#111111]'
-                  : 'border-transparent text-[#666664]'
+                  ? 'border-white text-white'
+                  : 'border-transparent text-white/55 hover:text-white'
               }`}
             >
               Entrar
@@ -281,8 +286,8 @@ export function AccountPage() {
               }}
               className={`pb-2.5 px-4 font-medium border-b-2 transition-colors ${
                 mode === 'register'
-                  ? 'border-[#111111] text-[#111111]'
-                  : 'border-transparent text-[#666664]'
+                  ? 'border-white text-white'
+                  : 'border-transparent text-white/55 hover:text-white'
               }`}
             >
               Registrarse
@@ -296,8 +301,8 @@ export function AccountPage() {
               }}
               className={`pb-2.5 pl-4 font-medium border-b-2 transition-colors ${
                 mode === 'reset'
-                  ? 'border-[#111111] text-[#111111]'
-                  : 'border-transparent text-[#666664]'
+                  ? 'border-white text-white'
+                  : 'border-transparent text-white/55 hover:text-white'
               }`}
             >
               Recuperar
@@ -307,7 +312,7 @@ export function AccountPage() {
           <form onSubmit={handleAuthSubmit} className="space-y-4">
             {mode === 'register' && (
               <div className="space-y-1.5">
-                <label htmlFor="auth-name" className="block text-xs font-medium text-[#111111]">
+                <label htmlFor="auth-name" className="block text-xs font-medium text-white/80">
                   Nombre completo
                 </label>
                 <input
@@ -316,13 +321,13 @@ export function AccountPage() {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className={DARK_INPUT_CLS}
                 />
               </div>
             )}
 
             <div className="space-y-1.5">
-              <label htmlFor="auth-email" className="block text-xs font-medium text-[#111111]">
+              <label htmlFor="auth-email" className="block text-xs font-medium text-white/80">
                 Correo electrónico
               </label>
               <input
@@ -331,7 +336,7 @@ export function AccountPage() {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full h-11 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                className={DARK_INPUT_CLS}
               />
             </div>
 
@@ -339,7 +344,7 @@ export function AccountPage() {
               <div className="space-y-1.5">
                 <label
                   htmlFor="auth-password"
-                  className="block text-xs font-medium text-[#111111]"
+                  className="block text-xs font-medium text-white/80"
                 >
                   Contraseña
                 </label>
@@ -350,18 +355,18 @@ export function AccountPage() {
                   minLength={6}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full h-11 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className={DARK_INPUT_CLS}
                 />
               </div>
             )}
 
             {authError && (
-              <p className="rounded-xl text-xs text-[#D9381E] bg-[#D9381E]/5 border border-[#D9381E]/20 p-3">
+              <p className="rounded-xl text-xs text-[#FF8A7A] bg-[#D9381E]/15 border border-[#D9381E]/35 p-3">
                 {authError}
               </p>
             )}
             {authSuccess && (
-              <p className="rounded-xl text-xs text-[#111111] bg-[#F7F7F5] border border-black/10 p-3">
+              <p className="rounded-xl text-xs text-white bg-white/[0.06] border border-white/15 p-3">
                 {authSuccess}
               </p>
             )}
@@ -369,7 +374,7 @@ export function AccountPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full h-11 px-4 rounded-xl bg-[#111111] text-white text-sm font-semibold hover:bg-[#2a2a2a] disabled:opacity-50 transition-colors"
+              className="w-full h-11 px-4 rounded-xl bg-white text-[#0A0A0A] text-sm font-semibold hover:bg-white/90 disabled:opacity-50 transition-colors"
             >
               {submitting
                 ? 'Procesando...'
@@ -386,14 +391,14 @@ export function AccountPage() {
   }
 
   return (
-    <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14 space-y-12">
+    <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 pt-24 pb-16 sm:pb-20 space-y-12 text-[#F5F5F4]">
       {/* Header */}
-      <div className="border-b border-black/10 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="border-b border-white/10 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-[#111111]">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-white">
             Mi cuenta
           </h1>
-          <p className="text-sm text-[#666664] mt-1">
+          <p className="text-sm text-white/60 mt-1">
             {user.email} · {isAdmin ? 'Administrador' : 'Cliente'}
           </p>
         </div>
@@ -401,7 +406,7 @@ export function AccountPage() {
           {isAdmin && (
             <Link
               to="/admin"
-              className="h-10 px-4 rounded-xl inline-flex items-center gap-2 text-sm font-semibold bg-[#111111] text-white hover:bg-[#2a2a2a] transition-colors"
+              className="h-10 px-4 rounded-xl inline-flex items-center gap-2 text-sm font-semibold bg-white text-[#0A0A0A] hover:bg-white/90 transition-colors"
             >
               <ShieldCheck className="w-4 h-4" />
               <span>Ir al panel de administración</span>
@@ -410,7 +415,7 @@ export function AccountPage() {
           <button
             type="button"
             onClick={() => void signOutUser()}
-            className="h-10 px-4 rounded-xl inline-flex items-center gap-2 text-sm font-medium border border-black/15 hover:border-black transition-colors"
+            className="h-10 px-4 rounded-xl inline-flex items-center gap-2 text-sm font-medium border border-white/20 text-white hover:border-white transition-colors"
           >
             <LogOut className="w-4 h-4" />
             <span>Cerrar sesión</span>
@@ -419,14 +424,14 @@ export function AccountPage() {
       </div>
 
       {!user.emailVerified && (
-        <div className="rounded-2xl border border-[#D9381E]/30 bg-[#D9381E]/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-sm text-[#111111]">
+        <div className="rounded-2xl border border-[#D9381E]/40 bg-[#D9381E]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-sm text-white/90">
             Tu correo electrónico aún no está verificado. Verifica tu bandeja de entrada para poder completar pedidos y guardar tu dirección.
           </p>
           <button
             type="button"
             onClick={() => void resendVerificationEmail()}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#111111] text-white shrink-0"
+            className="px-4 py-2 rounded-xl text-xs font-semibold bg-white text-[#0A0A0A] shrink-0"
           >
             Reenviar correo
           </button>
@@ -435,14 +440,14 @@ export function AccountPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
         {/* Profile & Shipping Address */}
-        <section className="lg:col-span-5 rounded-2xl border border-black/10 p-6 space-y-5 bg-white">
-          <h2 className="font-display text-xl font-semibold text-[#111111]">
+        <section className="lg:col-span-5 rounded-2xl border border-white/10 p-6 space-y-5 bg-[#0E0E11]">
+          <h2 className="font-display text-xl font-semibold text-white">
             Perfil y dirección de envío
           </h2>
 
           <form onSubmit={handleSaveProfile} className="space-y-4">
             <div className="space-y-1">
-              <label htmlFor="prof-name" className="block text-xs font-medium text-[#111111]">
+              <label htmlFor="prof-name" className="block text-xs font-medium text-white/80">
                 Nombre
               </label>
               <input
@@ -451,12 +456,12 @@ export function AccountPage() {
                 required
                 value={profileName}
                 onChange={(e) => setProfileName(e.target.value)}
-                className="w-full h-10 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                className={DARK_INPUT_SM_CLS}
               />
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="addr-fullname" className="block text-xs font-medium text-[#111111]">
+              <label htmlFor="addr-fullname" className="block text-xs font-medium text-white/80">
                 Destinatario
               </label>
               <input
@@ -465,12 +470,12 @@ export function AccountPage() {
                 required
                 value={address.fullName}
                 onChange={(e) => setAddress({ ...address, fullName: e.target.value })}
-                className="w-full h-10 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                className={DARK_INPUT_SM_CLS}
               />
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="addr-line1" className="block text-xs font-medium text-[#111111]">
+              <label htmlFor="addr-line1" className="block text-xs font-medium text-white/80">
                 Dirección completa
               </label>
               <input
@@ -479,13 +484,13 @@ export function AccountPage() {
                 required
                 value={address.line1}
                 onChange={(e) => setAddress({ ...address, line1: e.target.value })}
-                className="w-full h-10 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                className={DARK_INPUT_SM_CLS}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label htmlFor="addr-city" className="block text-xs font-medium text-[#111111]">
+                <label htmlFor="addr-city" className="block text-xs font-medium text-white/80">
                   Ciudad
                 </label>
                 <input
@@ -494,11 +499,11 @@ export function AccountPage() {
                   required
                   value={address.city}
                   onChange={(e) => setAddress({ ...address, city: e.target.value })}
-                  className="w-full h-10 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className={DARK_INPUT_SM_CLS}
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="addr-cp" className="block text-xs font-medium text-[#111111]">
+                <label htmlFor="addr-cp" className="block text-xs font-medium text-white/80">
                   Código postal
                 </label>
                 <input
@@ -507,14 +512,14 @@ export function AccountPage() {
                   required
                   value={address.postalCode}
                   onChange={(e) => setAddress({ ...address, postalCode: e.target.value })}
-                  className="w-full h-10 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className={DARK_INPUT_SM_CLS}
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label htmlFor="addr-country" className="block text-xs font-medium text-[#111111]">
+                <label htmlFor="addr-country" className="block text-xs font-medium text-white/80">
                   País
                 </label>
                 <input
@@ -523,11 +528,11 @@ export function AccountPage() {
                   required
                   value={address.country}
                   onChange={(e) => setAddress({ ...address, country: e.target.value })}
-                  className="w-full h-10 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className={DARK_INPUT_SM_CLS}
                 />
               </div>
               <div className="space-y-1">
-                <label htmlFor="addr-phone" className="block text-xs font-medium text-[#111111]">
+                <label htmlFor="addr-phone" className="block text-xs font-medium text-white/80">
                   Teléfono (opcional)
                 </label>
                 <input
@@ -535,13 +540,13 @@ export function AccountPage() {
                   type="tel"
                   value={address.phone || ''}
                   onChange={(e) => setAddress({ ...address, phone: e.target.value })}
-                  className="w-full h-10 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className={DARK_INPUT_SM_CLS}
                 />
               </div>
             </div>
 
             {profileFeedback && (
-              <p className="rounded-xl text-xs text-[#111111] bg-[#F7F7F5] border border-black/10 p-3">
+              <p className="rounded-xl text-xs text-white bg-white/[0.06] border border-white/15 p-3">
                 {profileFeedback}
               </p>
             )}
@@ -549,7 +554,7 @@ export function AccountPage() {
             <button
               type="submit"
               disabled={profileSaving || !user.emailVerified}
-              className="w-full h-10 px-4 rounded-xl bg-[#111111] text-white text-sm font-medium hover:bg-[#2a2a2a] disabled:opacity-40 transition-colors"
+              className="w-full h-10 px-4 rounded-xl bg-white text-[#0A0A0A] text-sm font-semibold hover:bg-white/90 disabled:opacity-40 transition-colors"
             >
               {profileSaving ? 'Guardando...' : 'Guardar datos de envío'}
             </button>
@@ -559,25 +564,25 @@ export function AccountPage() {
         {/* Order History */}
         <section className="lg:col-span-7 space-y-5">
           <div className="flex items-baseline justify-between">
-            <h2 className="font-display text-xl font-semibold text-[#111111]">
+            <h2 className="font-display text-xl font-semibold text-white">
               Historial de pedidos
             </h2>
-            <span className="font-num text-xs text-[#666664]">
+            <span className="font-num text-xs text-white/55">
               {orders.length} {orders.length === 1 ? 'pedido' : 'pedidos'}
             </span>
           </div>
 
           {ordersLoading ? (
             <div className="space-y-3">
-              <div className="h-28 rounded-2xl bg-[#F7F7F5] animate-pulse" />
-              <div className="h-28 rounded-2xl bg-[#F7F7F5] animate-pulse" />
+              <div className="h-28 rounded-2xl bg-white/[0.06] animate-pulse" />
+              <div className="h-28 rounded-2xl bg-white/[0.06] animate-pulse" />
             </div>
           ) : orders.length === 0 ? (
-            <div className="rounded-2xl border border-black/10 bg-[#F7F7F5] p-10 text-center space-y-3">
-              <p className="text-sm text-[#666664]">Todavía no has realizado ningún pedido.</p>
+            <div className="rounded-2xl border border-white/10 bg-[#0E0E11] p-10 text-center space-y-3">
+              <p className="text-sm text-white/60">Todavía no has realizado ningún pedido.</p>
               <Link
                 to="/posters"
-                className="inline-block rounded-xl px-5 py-2.5 text-sm font-medium bg-[#111111] text-white"
+                className="inline-block rounded-xl px-5 py-2.5 text-sm font-medium bg-white text-[#0A0A0A]"
               >
                 Ver catálogo de pósters
               </Link>
@@ -585,14 +590,14 @@ export function AccountPage() {
           ) : (
             <div className="space-y-4">
               {orders.map((order) => (
-                <article key={order.id} className="rounded-2xl border border-black/10 p-5 space-y-4 bg-white">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-black/10 pb-3">
+                <article key={order.id} className="rounded-2xl border border-white/10 p-5 space-y-4 bg-[#0E0E11]">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/10 pb-3">
                     <div>
-                      <span className="font-num text-sm font-semibold text-[#111111]">
+                      <span className="font-num text-sm font-semibold text-white">
                         {order.orderNumber}
                       </span>
-                      <span className="text-xs text-[#666664] ml-3">
-                        Estado: <strong className="text-[#111111]">{order.status}</strong> · Pago:{' '}
+                      <span className="text-xs text-white/60 ml-3">
+                        Estado: <strong className="text-white">{order.status}</strong> · Pago:{' '}
                         {order.paymentStatus === 'paid'
                           ? 'Pagado'
                           : order.paymentStatus === 'refunded'
@@ -600,7 +605,7 @@ export function AccountPage() {
                           : 'Pendiente'}
                       </span>
                     </div>
-                    <span className="font-num text-sm font-semibold text-[#111111]">
+                    <span className="font-num text-sm font-semibold text-white">
                       {formatEuro(order.total)}
                     </span>
                   </div>
@@ -609,14 +614,14 @@ export function AccountPage() {
                     <ul className="space-y-2 text-sm">
                       {order.items.map((item, idx) => (
                         <li key={item.id || idx} className="flex items-center justify-between gap-3">
-                          <span className="text-[#111111]">
-                            <span className="font-num text-xs text-[#666664] mr-2">
+                          <span className="text-white/90">
+                            <span className="font-num text-xs text-white/55 mr-2">
                               {item.quantity}×
                             </span>
                             {item.productName}{' '}
-                            <span className="text-xs text-[#666664]">({item.artistName})</span>
+                            <span className="text-xs text-white/55">({item.artistName})</span>
                           </span>
-                          <span className="font-num text-xs text-[#666664]">
+                          <span className="font-num text-xs text-white/70">
                             {formatEuro(item.price * item.quantity)}
                           </span>
                         </li>
@@ -624,7 +629,7 @@ export function AccountPage() {
                     </ul>
                   )}
 
-                  <div className="pt-2 border-t border-black/10 flex flex-wrap items-center justify-between gap-3 text-xs text-[#666664]">
+                  <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs text-white/55">
                     <span>
                       Envío a {order.shippingAddress.fullName}, {order.shippingAddress.line1},{' '}
                       {order.shippingAddress.postalCode} {order.shippingAddress.city}
@@ -634,7 +639,7 @@ export function AccountPage() {
                       <button
                         type="button"
                         onClick={() => void handleCancelPendingOrder(order.id)}
-                        className="text-[#D9381E] font-medium hover:underline"
+                        className="text-[#FF6B57] font-medium hover:underline"
                       >
                         Cancelar pedido
                       </button>

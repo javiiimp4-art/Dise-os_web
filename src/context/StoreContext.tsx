@@ -12,7 +12,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { INITIAL_ARTISTS, INITIAL_PRODUCTS } from '../lib/seedData';
-import { calculateCartTotals, canAddToCart, type CartTotals } from '../lib/storeUtils';
+import { calculateCartTotals, canAddToCart, findCartItemIndex, type CartTotals } from '../lib/storeUtils';
 import type { Artist, CartItem, Product } from '../lib/types';
 
 const CART_STORAGE_KEY = 'edicion_sra3_cart_v1';
@@ -30,9 +30,13 @@ interface StoreContextValue {
   setIsCartOpen: (open: boolean) => void;
   cartNotice: string | null;
   clearCartNotice: () => void;
-  addToCart: (product: Product, quantity?: number) => boolean;
-  updateCartQuantity: (productId: string, quantity: number) => void;
-  removeFromCart: (productId: string) => void;
+  addToCart: (
+    product: Product,
+    quantity?: number,
+    variant?: { size: string; price: number }
+  ) => boolean;
+  updateCartQuantity: (productId: string, quantity: number, size?: string) => void;
+  removeFromCart: (productId: string, size?: string) => void;
   clearCart: () => void;
 }
 
@@ -208,25 +212,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [refreshCatalog]);
 
   const addToCart = useCallback(
-    (product: Product, quantity = 1): boolean => {
-      const existing = cart.find((item) => item.productId === product.id);
-      const currentQty = existing?.quantity ?? 0;
-      const check = canAddToCart(product, quantity, currentQty);
+    (
+      product: Product,
+      quantity = 1,
+      variant?: { size: string; price: number }
+    ): boolean => {
+      const targetSize = variant?.size || product.size;
+      const targetPrice =
+        variant && Number.isFinite(variant.price) && variant.price >= 0
+          ? variant.price
+          : product.price;
+      const currentProductQty = cart
+        .filter((item) => item.productId === product.id)
+        .reduce((sum, item) => sum + item.quantity, 0);
+      const check = canAddToCart(product, quantity, currentProductQty);
       if (!check.allowed) {
         setCartNotice(check.reason || 'No disponible');
         return false;
       }
 
       setCart((prev) => {
-        const found = prev.find((item) => item.productId === product.id);
-        if (found) {
-          return prev.map((item) =>
-            item.productId === product.id
+        const idx = findCartItemIndex(prev, product.id, targetSize);
+        if (idx >= 0) {
+          return prev.map((item, i) =>
+            i === idx
               ? {
                   ...item,
                   quantity: Math.min(product.stock, item.quantity + quantity),
                   stock: product.stock,
-                  price: product.price,
+                  price: targetPrice,
                 }
               : item
           );
@@ -240,14 +254,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             artistName: product.artistName,
             artistSlug: product.artistSlug,
             image: product.image,
-            size: product.size,
-            price: product.price,
+            size: targetSize,
+            price: targetPrice,
             quantity,
             stock: product.stock,
           },
         ];
       });
-      setCartNotice(`"${product.name}" añadido a la cesta.`);
+      setCartNotice(`"${product.name}" (${targetSize}) añadido a la cesta.`);
       setIsCartOpen(true);
       return true;
     },
@@ -255,18 +269,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateCartQuantity = useCallback(
-    (productId: string, quantity: number) => {
+    (productId: string, quantity: number, size?: string) => {
       if (quantity <= 0) {
-        setCart((prev) => prev.filter((item) => item.productId !== productId));
+        setCart((prev) =>
+          prev.filter((item) =>
+            size ? !(item.productId === productId && item.size === size) : item.productId !== productId
+          )
+        );
         return;
       }
       const catalogProduct = products.find((p) => p.id === productId);
       setCart((prev) =>
         prev.map((item) => {
-          if (item.productId !== productId) return item;
+          const matches = size
+            ? item.productId === productId && item.size === size
+            : item.productId === productId;
+          if (!matches) return item;
           const maxStock = catalogProduct ? catalogProduct.stock : item.stock;
-          const clamped = Math.max(1, Math.min(maxStock, Math.floor(quantity)));
-          if (quantity > maxStock) {
+          const otherSizeQty = prev
+            .filter((other) => other.productId === productId && other.size !== item.size)
+            .reduce((sum, other) => sum + other.quantity, 0);
+          const availableForThis = Math.max(1, maxStock - otherSizeQty);
+          const clamped = Math.max(1, Math.min(availableForThis, Math.floor(quantity)));
+          if (quantity > availableForThis) {
             setCartNotice(`Solo quedan ${maxStock} unidades disponibles de "${item.name}".`);
           }
           return { ...item, quantity: clamped, stock: maxStock };
@@ -276,8 +301,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [products]
   );
 
-  const removeFromCart = useCallback((productId: string) => {
-    setCart((prev) => prev.filter((item) => item.productId !== productId));
+  const removeFromCart = useCallback((productId: string, size?: string) => {
+    setCart((prev) =>
+      prev.filter((item) =>
+        size ? !(item.productId === productId && item.size === size) : item.productId !== productId
+      )
+    );
   }, []);
 
   const clearCart = useCallback(() => {

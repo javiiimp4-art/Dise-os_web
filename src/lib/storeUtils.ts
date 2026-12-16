@@ -212,3 +212,52 @@ export function generateOrderNumber(): string {
   const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
   return `SRA3-${y}${m}${d}-${rand}`;
 }
+
+export interface PosterSizeOption {
+  id: string;
+  label: string;
+  dimensions: string;
+  sizeValue: string;
+  price: number;
+}
+
+export function getPosterSizeOptions(
+  basePrice: number,
+  baseSize = 'SRA3 (32 × 45 cm)'
+): PosterSizeOption[] {
+  const safeBase = Number.isFinite(basePrice) && basePrice >= 0 ? basePrice : 10;
+  return [
+    {
+      id: 'sra3',
+      label: 'SRA3',
+      dimensions: '32 × 45 cm',
+      sizeValue: baseSize || 'SRA3 (32 × 45 cm)',
+      price: Number(safeBase.toFixed(2)),
+    },
+    {
+      id: 'medium',
+      label: '50 × 70',
+      dimensions: '50 × 70 cm',
+      sizeValue: '50 × 70 cm',
+      price: Number((safeBase + 8).toFixed(2)),
+    },
+    {
+      id: 'large',
+      label: '70 × 100',
+      dimensions: '70 × 100 cm',
+      sizeValue: '70 × 100 cm',
+      price: Number((safeBase + 18).toFixed(2)),
+    },
+  ];
+}
+
+export function findCartItemIndex(
+  items: Pick<CartItem, 'productId' | 'size'>[],
+  productId: string,
+  size?: string
+): number {
+  return items.findIndex((item) =>
+    size ? item.productId === productId && item.size === size : item.productId === productId
+  );
+}
+

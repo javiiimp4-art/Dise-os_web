@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 import { computeTiltTransform } from '../lib/storeUtils';
 
@@ -8,6 +8,7 @@ interface SRA3PosterFrameProps {
   priority?: boolean;
   interactiveTilt?: boolean;
   compact?: boolean;
+  variant?: 'default' | 'frameless' | 'wall-mounted';
   className?: string;
 }
 
@@ -17,10 +18,12 @@ export function SRA3PosterFrame({
   priority = false,
   interactiveTilt = true,
   compact = false,
+  variant = 'default',
   className = '',
 }: SRA3PosterFrameProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef<number | null>(null);
+  const grainId = useId().replace(/:/g, '');
   const [imgError, setImgError] = useState(false);
   const [canHover, setCanHover] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -84,7 +87,25 @@ export function SRA3PosterFrame({
     setTilt(computeTiltTransform(0.5, 0.5, false, reducedMotion));
   };
 
-  const radiusClass = compact ? 'rounded-xl' : 'rounded-2xl';
+  const radiusClass =
+    variant === 'frameless'
+      ? 'rounded-none'
+      : variant === 'wall-mounted'
+      ? 'rounded-[2px]'
+      : compact
+      ? 'rounded-xl'
+      : 'rounded-2xl';
+
+  const surfaceShadow =
+    variant === 'frameless'
+      ? '0 22px 48px -14px rgba(0, 0, 0, 0.92)'
+      : variant === 'wall-mounted'
+      ? isHovering
+        ? '0 3px 6px rgba(0,0,0,0.92), 0 26px 46px -8px rgba(0,0,0,0.95), 0 54px 90px -18px rgba(0,0,0,0.9)'
+        : '0 2px 4px rgba(0,0,0,0.92), 0 18px 34px -8px rgba(0,0,0,0.92), 0 40px 72px -16px rgba(0,0,0,0.88)'
+      : isHovering && tiltEnabled
+      ? '0 20px 44px -12px rgba(0, 0, 0, 0.68)'
+      : '0 12px 28px -12px rgba(0, 0, 0, 0.55)';
 
   return (
     <div
@@ -93,18 +114,24 @@ export function SRA3PosterFrame({
       onPointerLeave={handlePointerLeave}
       className={`relative w-full aspect-[32/45] ${radiusClass} ${className}`}
     >
+      {/* Subtle 3D paper-edge thickness offset for mounted wall prints */}
+      {variant === 'wall-mounted' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-[1px] rounded-[3px] bg-gradient-to-br from-white/15 via-white/[0.03] to-black/95"
+        />
+      )}
+
       <div
-        className={`poster-tilt-surface relative w-full h-full ${radiusClass} overflow-hidden will-change-transform`}
+        className={`poster-tilt-surface relative w-full h-full ${radiusClass} overflow-hidden will-change-transform bg-[#101012]`}
         style={{
           transform: tiltEnabled
             ? `perspective(900px) rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg) translate3d(${tilt.translateX}px, ${tilt.translateY}px, 0) scale3d(${tilt.scale}, ${tilt.scale}, 1)`
             : undefined,
           transition: isHovering
-            ? 'transform 90ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease'
+            ? 'transform 90ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease'
             : 'transform 360ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 360ms ease',
-          boxShadow: isHovering && tiltEnabled
-            ? '0 20px 40px -14px rgba(17, 17, 17, 0.22)'
-            : '0 8px 24px -12px rgba(17, 17, 17, 0.14)',
+          boxShadow: surfaceShadow,
         }}
       >
         <div
@@ -123,6 +150,8 @@ export function SRA3PosterFrame({
                 className="w-full h-full object-cover select-none"
                 draggable={false}
               />
+
+              {/* Diagonal attribution watermark */}
               <svg
                 aria-hidden="true"
                 viewBox="0 0 320 450"
@@ -156,11 +185,46 @@ export function SRA3PosterFrame({
                   </text>
                 </g>
               </svg>
+
+              {/* Matte fine-art paper micro-grain & physical overhead gallery light falloff */}
+              {variant === 'wall-mounted' && (
+                <>
+                  <svg
+                    aria-hidden="true"
+                    className="pointer-events-none select-none absolute inset-0 w-full h-full z-20 opacity-[0.045] mix-blend-overlay"
+                  >
+                    <filter id={`paper-grain-${grainId}`}>
+                      <feTurbulence
+                        type="fractalNoise"
+                        baseFrequency="0.9"
+                        numOctaves="2"
+                        stitchTiles="stitch"
+                      />
+                      <feColorMatrix type="saturate" values="0" />
+                    </filter>
+                    <rect
+                      width="100%"
+                      height="100%"
+                      filter={`url(#paper-grain-${grainId})`}
+                    />
+                  </svg>
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-20"
+                    style={{
+                      background:
+                        'linear-gradient(168deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 36%, rgba(0,0,0,0.09) 100%)',
+                      boxShadow:
+                        'inset 0 1px 0 rgba(255,255,255,0.14), inset 0 -1px 0 rgba(0,0,0,0.55)',
+                    }}
+                  />
+                </>
+              )}
             </>
           ) : (
-            <div className="w-full h-full bg-[#F7F7F5] flex flex-col items-center justify-center gap-2 p-4 text-center">
-              <ImageIcon className="w-6 h-6 text-[#888885]" strokeWidth={1.5} />
-              <span className="text-xs text-[#666664] line-clamp-2">{alt}</span>
+            <div className="w-full h-full bg-[#151518] flex flex-col items-center justify-center gap-2 p-4 text-center">
+              <ImageIcon className="w-6 h-6 text-white/40" strokeWidth={1.5} />
+              <span className="text-xs text-white/60 line-clamp-2">{alt}</span>
             </div>
           )}
         </div>
@@ -169,10 +233,10 @@ export function SRA3PosterFrame({
         {tiltEnabled && (
           <div
             aria-hidden="true"
-            className="poster-tilt-sheen pointer-events-none absolute inset-0"
+            className="poster-tilt-sheen pointer-events-none absolute inset-0 z-30"
             style={{
               opacity: tilt.sheenOpacity,
-              background: `radial-gradient(circle at ${tilt.sheenX}% ${tilt.sheenY}%, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0) 58%)`,
+              background: `radial-gradient(circle at ${tilt.sheenX}% ${tilt.sheenY}%, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 58%)`,
               transition: isHovering ? 'opacity 120ms ease' : 'opacity 320ms ease',
             }}
           />

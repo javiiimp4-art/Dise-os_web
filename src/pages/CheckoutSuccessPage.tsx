@@ -85,15 +85,15 @@ export function CheckoutSuccessPage() {
   }, [authReady, user, orderId, sessionId, getIdToken]);
 
   return (
-    <main className="max-w-[760px] mx-auto px-4 sm:px-6 py-14 sm:py-20">
-      <div className="rounded-2xl border border-black/10 p-8 sm:p-10 space-y-6 bg-white shadow-[0_8px_30px_rgba(0,0,0,0.03)]">
+    <main className="max-w-[760px] mx-auto px-4 sm:px-6 pt-28 pb-20 text-[#F5F5F4]">
+      <div className="rounded-2xl border border-white/12 p-8 sm:p-10 space-y-6 bg-[#0E0E11] shadow-[0_24px_70px_rgba(0,0,0,0.65)]">
         <div className="flex items-start gap-3">
-          <CheckCircle2 className="w-6 h-6 text-[#111111] shrink-0 mt-1" />
+          <CheckCircle2 className="w-6 h-6 text-white shrink-0 mt-1" />
           <div>
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#111111]">
+            <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-white">
               Pedido recibido
             </h1>
-            <p className="text-sm text-[#666664] mt-1">
+            <p className="text-sm text-white/60 mt-1">
               {stripeStatus?.paymentStatus === 'paid'
                 ? 'Pago confirmado por Stripe. Estamos preparando tu envío en tubo rígido.'
                 : 'Hemos registrado tu pedido correctamente.'}
@@ -102,29 +102,29 @@ export function CheckoutSuccessPage() {
         </div>
 
         {loading ? (
-          <div className="h-28 rounded-xl bg-[#F7F7F5] animate-pulse" />
+          <div className="h-28 rounded-xl bg-white/[0.06] animate-pulse" />
         ) : order ? (
-          <div className="border-t border-black/10 pt-6 space-y-4">
+          <div className="border-t border-white/10 pt-6 space-y-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-              <span className="font-num font-semibold text-[#111111]">
+              <span className="font-num font-semibold text-white">
                 Pedido {order.orderNumber}
               </span>
-              <span className="font-num font-semibold text-[#111111]">
+              <span className="font-num font-semibold text-white">
                 {formatEuro(order.total)}
               </span>
             </div>
 
             {order.items && order.items.length > 0 && (
-              <ul className="space-y-2 text-sm border-y border-black/10 py-4">
+              <ul className="space-y-2 text-sm border-y border-white/10 py-4">
                 {order.items.map((item, idx) => (
                   <li key={item.id || idx} className="flex justify-between gap-3">
-                    <span>
-                      <span className="font-num text-xs text-[#666664] mr-2">
+                    <span className="text-white/90">
+                      <span className="font-num text-xs text-white/55 mr-2">
                         {item.quantity}×
                       </span>
                       {item.productName}
                     </span>
-                    <span className="font-num text-xs">
+                    <span className="font-num text-xs text-white/80">
                       {formatEuro(item.price * item.quantity)}
                     </span>
                   </li>
@@ -132,7 +132,7 @@ export function CheckoutSuccessPage() {
               </ul>
             )}
 
-            <p className="text-xs text-[#666664]">
+            <p className="text-xs text-white/55">
               Dirección de envío: {order.shippingAddress.fullName}, {order.shippingAddress.line1},{' '}
               {order.shippingAddress.postalCode} {order.shippingAddress.city} ({order.shippingAddress.country})
             </p>
@@ -142,13 +142,13 @@ export function CheckoutSuccessPage() {
         <div className="pt-2 flex flex-wrap gap-3">
           <Link
             to="/cuenta"
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#111111] text-white hover:bg-[#2a2a2a] transition-colors"
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-white text-[#0A0A0A] hover:bg-white/90 transition-colors"
           >
             Ver mis pedidos
           </Link>
           <Link
             to="/posters"
-            className="px-5 py-2.5 rounded-xl text-sm font-medium border border-black/15 hover:border-black transition-colors"
+            className="px-5 py-2.5 rounded-xl text-sm font-medium border border-white/20 text-white hover:border-white transition-colors"
           >
             Seguir explorando
           </Link>

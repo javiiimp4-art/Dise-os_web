@@ -41,28 +41,11 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
   const navigate = useNavigate();
 
   const isHomeHero = location.pathname === '/';
-  const [overHero, setOverHero] = useState(() =>
-    typeof window !== 'undefined' ? isHomeHero && window.scrollY < Math.max(200, window.innerHeight - 96) : isHomeHero
-  );
 
   useEffect(() => {
     setMobileMenuOpen(false);
     setSocialMenuOpen(false);
-    if (!isHomeHero) {
-      setOverHero(false);
-      return;
-    }
-    const updateHeroScroll = () => {
-      setOverHero(window.scrollY < Math.max(200, window.innerHeight - 96));
-    };
-    updateHeroScroll();
-    window.addEventListener('scroll', updateHeroScroll, { passive: true });
-    window.addEventListener('resize', updateHeroScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', updateHeroScroll);
-      window.removeEventListener('resize', updateHeroScroll);
-    };
-  }, [isHomeHero, location.pathname, location.search]);
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     if (!socialMenuOpen) return;
@@ -97,28 +80,18 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
     }
   };
 
-  const isDarkBar = isHomeHero && overHero && !searchOpen && !mobileMenuOpen;
-
   const navLinkClass = (active: boolean) =>
     `text-sm whitespace-nowrap shrink-0 transition-colors pb-0.5 ${
-      isDarkBar
-        ? active
-          ? 'text-white font-semibold border-b border-white'
-          : 'text-white/70 hover:text-white font-medium'
-        : active
-        ? 'text-[#111111] font-semibold border-b border-[#111111]'
-        : 'text-[#666664] hover:text-[#111111] font-medium'
+      active
+        ? 'text-white font-semibold border-b border-white'
+        : 'text-white/70 hover:text-white font-medium'
     }`;
 
   return (
     <header
       className={`${
         isHomeHero ? 'fixed top-0 left-0 right-0' : 'sticky top-0'
-      } z-40 backdrop-blur-md border-b transition-colors duration-200 ${
-        isDarkBar
-          ? 'bg-[#050505]/75 border-white/[0.08] text-white'
-          : 'bg-white/95 border-black/[0.08] text-[#111111]'
-      }`}
+      } z-40 backdrop-blur-md border-b border-white/[0.08] bg-[#050505]/82 text-white transition-colors duration-200`}
     >
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-4 sm:gap-8">
         {/* Zone 1: Brand wordmark + mobile menu trigger */}
@@ -128,18 +101,14 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
             aria-expanded={mobileMenuOpen}
-            className={`md:hidden w-11 h-11 -ml-2 rounded-xl flex items-center justify-center transition-colors ${
-              isDarkBar ? 'text-white hover:bg-white/10' : 'text-[#111111] hover:bg-black/5'
-            }`}
+            className="md:hidden w-11 h-11 -ml-2 rounded-xl flex items-center justify-center text-white hover:bg-white/10 transition-colors"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
           <Link
             to="/"
-            className={`font-display text-lg sm:text-xl font-bold tracking-[-0.03em] whitespace-nowrap shrink-0 transition-colors ${
-              isDarkBar ? 'text-white' : 'text-[#111111]'
-            }`}
+            className="font-display text-lg sm:text-xl font-bold tracking-[-0.03em] whitespace-nowrap shrink-0 text-white"
           >
             @javii.designs
           </Link>
@@ -173,13 +142,9 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
               aria-haspopup="menu"
               data-testid="social-menu-trigger"
               className={`inline-flex items-center gap-1 pb-0.5 text-sm whitespace-nowrap shrink-0 transition-colors ${
-                isDarkBar
-                  ? socialMenuOpen
-                    ? 'text-white font-semibold'
-                    : 'text-white/70 hover:text-white font-medium'
-                  : socialMenuOpen
-                  ? 'text-[#111111] font-semibold'
-                  : 'text-[#666664] hover:text-[#111111] font-medium'
+                socialMenuOpen
+                  ? 'text-white font-semibold'
+                  : 'text-white/70 hover:text-white font-medium'
               }`}
             >
               <span>Redes sociales</span>
@@ -194,7 +159,7 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
               <div
                 role="menu"
                 aria-label="Redes sociales en Instagram"
-                className="absolute left-0 mt-3 w-60 rounded-2xl bg-white border border-black/10 shadow-xl z-50 p-1.5 space-y-0.5"
+                className="absolute left-0 mt-3 w-60 rounded-2xl bg-[#0F0F12] border border-white/12 shadow-2xl z-50 p-1.5 space-y-0.5"
               >
                 {SOCIAL_LINKS.map((item) => (
                   <a
@@ -204,13 +169,13 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
                     rel="noopener noreferrer"
                     role="menuitem"
                     onClick={() => setSocialMenuOpen(false)}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm text-[#111111] hover:bg-[#F5F5F3] transition-colors flex items-center justify-between gap-3"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm text-white/90 hover:bg-white/10 transition-colors flex items-center justify-between gap-3"
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
-                      <Instagram className="w-4 h-4 text-[#666664] shrink-0" strokeWidth={1.75} />
+                      <Instagram className="w-4 h-4 text-white/60 shrink-0" strokeWidth={1.75} />
                       <span className="font-medium truncate">{item.handle}</span>
                     </span>
-                    <ArrowUpRight className="w-3.5 h-3.5 text-[#888885] shrink-0" />
+                    <ArrowUpRight className="w-3.5 h-3.5 text-white/45 shrink-0" />
                   </a>
                 ))}
               </div>
@@ -234,9 +199,7 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
             onClick={() => setSearchOpen((v) => !v)}
             aria-label={searchOpen ? 'Cerrar buscador' : 'Buscar pósters'}
             aria-expanded={searchOpen}
-            className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
-              isDarkBar ? 'text-white hover:bg-white/10' : 'text-[#111111] hover:bg-black/5'
-            }`}
+            className="h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-2 text-sm font-medium text-white hover:bg-white/10 transition-colors whitespace-nowrap shrink-0"
           >
             <Search className="w-4 h-4" strokeWidth={1.75} />
             <span className="hidden sm:inline">Buscar</span>
@@ -245,9 +208,7 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
           <Link
             to="/cuenta"
             aria-label="Cuenta de usuario"
-            className={`h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
-              isDarkBar ? 'text-white hover:bg-white/10' : 'text-[#111111] hover:bg-black/5'
-            }`}
+            className="h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-2 text-sm font-medium text-white hover:bg-white/10 transition-colors whitespace-nowrap shrink-0"
           >
             <UserIcon className="w-4 h-4" strokeWidth={1.75} />
             <span className="hidden sm:inline">
@@ -259,11 +220,7 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
             type="button"
             onClick={() => setIsCartOpen(true)}
             aria-label={`Abrir cesta con ${cartTotals.itemCount} productos`}
-            className={`h-10 px-3 sm:px-4 rounded-xl flex items-center gap-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
-              isDarkBar
-                ? 'bg-white text-[#111111] hover:bg-white/90'
-                : 'bg-[#111111] text-white hover:bg-[#2a2a2a]'
-            }`}
+            className="h-10 px-3 sm:px-4 rounded-xl flex items-center gap-2 text-sm font-medium bg-white text-[#0A0A0A] hover:bg-white/90 transition-colors whitespace-nowrap shrink-0"
           >
             <ShoppingBag className="w-4 h-4" strokeWidth={1.75} />
             <span className="hidden sm:inline">Cesta</span>
@@ -274,9 +231,9 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
         </div>
       </div>
 
-      {/* Expandable Search Bar */}
+      {/* Expandable Dark Search Bar */}
       {searchOpen && (
-        <div className="border-t border-black/[0.08] bg-[#F7F7F5]">
+        <div className="border-t border-white/[0.08] bg-[#0B0B0E]">
           <form
             onSubmit={handleSearchSubmit}
             className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 py-3 flex items-center gap-3"
@@ -284,8 +241,8 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
             <label htmlFor="store-search-input" className="sr-only">
               Buscar pósters por nombre, artista, categoría o etiqueta
             </label>
-            <div className="flex-1 flex items-center gap-2.5 bg-white border border-black/10 rounded-xl px-3.5 h-11">
-              <Search className="w-4 h-4 text-[#666664] shrink-0" strokeWidth={1.75} />
+            <div className="flex-1 flex items-center gap-2.5 bg-[#151519] border border-white/12 rounded-xl px-3.5 h-11">
+              <Search className="w-4 h-4 text-white/50 shrink-0" strokeWidth={1.75} />
               <input
                 id="store-search-input"
                 ref={searchInputRef}
@@ -300,13 +257,13 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
                   }
                 }}
                 placeholder="Buscar por nombre del póster, artista, categoría o tag..."
-                className="w-full bg-transparent text-sm text-[#111111] placeholder:text-[#888885] focus:outline-none"
+                className="w-full bg-transparent text-sm text-white placeholder:text-white/40 focus:outline-none"
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => onSearchChange('')}
-                  className="text-xs font-medium text-[#666664] hover:text-[#111111] whitespace-nowrap shrink-0 px-2 py-1 rounded-lg hover:bg-black/5"
+                  className="text-xs font-medium text-white/60 hover:text-white whitespace-nowrap shrink-0 px-2 py-1 rounded-lg hover:bg-white/10"
                 >
                   Limpiar
                 </button>
@@ -316,7 +273,7 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
               type="button"
               onClick={() => setSearchOpen(false)}
               aria-label="Cerrar búsqueda"
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-[#666664] hover:text-[#111111] hover:bg-black/5"
+              className="w-10 h-10 rounded-xl flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10"
             >
               <X className="w-4 h-4" />
             </button>
@@ -324,39 +281,39 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
         </div>
       )}
 
-      {/* Mobile Menu Drawer */}
+      {/* Mobile Dark Menu Drawer */}
       {mobileMenuOpen && (
         <nav
           aria-label="Menú móvil"
-          className="md:hidden border-t border-black/10 bg-white px-4 py-4 flex flex-col gap-1"
+          className="md:hidden border-t border-white/10 bg-[#0A0A0D] px-4 py-4 flex flex-col gap-1"
         >
           <Link
             to="/"
-            className="py-3 px-2 text-base font-medium text-[#111111] border-b border-black/5"
+            className="py-3 px-2 text-base font-medium text-white border-b border-white/[0.08]"
           >
             Inicio
           </Link>
           <Link
             to="/posters"
-            className="py-3 px-2 text-base font-medium text-[#111111] border-b border-black/5"
+            className="py-3 px-2 text-base font-medium text-white border-b border-white/[0.08]"
           >
             Tienda
           </Link>
           <Link
             to="/artistas"
-            className="py-3 px-2 text-base font-medium text-[#111111] border-b border-black/5"
+            className="py-3 px-2 text-base font-medium text-white border-b border-white/[0.08]"
           >
             Artistas
           </Link>
           <Link
             to="/cuenta"
-            className="py-3 px-2 text-base font-medium text-[#111111] border-b border-black/5"
+            className="py-3 px-2 text-base font-medium text-white border-b border-white/[0.08]"
           >
             {user ? 'Mi cuenta y pedidos' : 'Iniciar sesión / Registro'}
           </Link>
 
-          <div className="pt-3 pb-2 px-2 space-y-2 border-b border-black/5">
-            <span className="block text-xs font-semibold text-[#666664]">
+          <div className="pt-3 pb-2 px-2 space-y-2 border-b border-white/[0.08]">
+            <span className="block text-xs font-semibold text-white/55">
               Redes sociales
             </span>
             <div className="flex flex-col gap-1">
@@ -366,20 +323,20 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
                   href={item.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="py-2 flex items-center justify-between text-sm font-medium text-[#111111] hover:text-[#666664]"
+                  className="py-2 flex items-center justify-between text-sm font-medium text-white hover:text-white/75"
                 >
                   <span className="flex items-center gap-2.5">
-                    <Instagram className="w-4 h-4 text-[#666664]" strokeWidth={1.75} />
+                    <Instagram className="w-4 h-4 text-white/60" strokeWidth={1.75} />
                     <span>{item.handle}</span>
                   </span>
-                  <ArrowUpRight className="w-4 h-4 text-[#888885]" />
+                  <ArrowUpRight className="w-4 h-4 text-white/50" />
                 </a>
               ))}
             </div>
           </div>
 
           {isAdmin && (
-            <Link to="/admin" className="py-3 px-2 text-base font-semibold text-[#D9381E]">
+            <Link to="/admin" className="py-3 px-2 text-base font-semibold text-[#ff6b52]">
               Panel de administración
             </Link>
           )}

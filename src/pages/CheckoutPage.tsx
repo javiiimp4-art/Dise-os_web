@@ -14,6 +14,9 @@ import {
 } from '../lib/storeUtils';
 import type { ShippingAddress } from '../lib/types';
 
+const DARK_INPUT_CLS =
+  'w-full h-11 px-3.5 rounded-xl text-sm bg-[#141418] text-white placeholder:text-white/35 border border-white/15 focus:outline-none focus:border-white/50';
+
 export function CheckoutPage() {
   const { user, profile, authReady, signInWithGoogle, getIdToken, updateShippingProfile } =
     useAuth();
@@ -56,17 +59,17 @@ export function CheckoutPage() {
 
   if (cart.length === 0) {
     return (
-      <main className="max-w-[760px] mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
-        <h1 className="font-display text-3xl font-semibold text-[#111111]">
+      <main className="max-w-[760px] mx-auto px-4 sm:px-6 pt-28 pb-24 text-center space-y-4 text-[#F5F5F4]">
+        <h1 className="font-display text-3xl font-semibold text-white">
           Tu cesta está vacía
         </h1>
-        <p className="text-sm text-[#666664]">
-          Añade uno o varios pósters SRA3 antes de iniciar el pago.
+        <p className="text-sm text-white/60">
+          Añade uno o varios pósters antes de iniciar el pago.
         </p>
         <div className="pt-2">
           <Link
             to="/posters"
-            className="inline-block rounded-xl px-6 py-3 text-sm font-medium bg-[#111111] text-white hover:bg-[#2a2a2a] transition-colors"
+            className="inline-block rounded-xl px-6 py-3 text-sm font-semibold bg-white text-[#0A0A0A] hover:bg-white/90 transition-colors"
           >
             Explorar tienda
           </Link>
@@ -206,12 +209,12 @@ export function CheckoutPage() {
   };
 
   return (
-    <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-14">
-      <div className="border-b border-black/10 pb-6 mb-10 flex items-baseline justify-between gap-4">
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-[#111111]">
+    <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 pt-24 pb-16 sm:pb-20 text-[#F5F5F4]">
+      <div className="border-b border-white/10 pb-6 mb-10 flex items-baseline justify-between gap-4">
+        <h1 className="font-display text-3xl font-semibold tracking-tight text-white">
           Finalizar pedido
         </h1>
-        <span className="inline-flex items-center gap-1.5 text-xs text-[#666664]">
+        <span className="inline-flex items-center gap-1.5 text-xs text-white/60">
           <Lock className="w-3.5 h-3.5" />
           <span>Pago seguro mediante Stripe</span>
         </span>
@@ -221,24 +224,24 @@ export function CheckoutPage() {
         {/* Left: Auth Gate + Shipping Form */}
         <div className="lg:col-span-7 space-y-8">
           {authReady && !user && (
-            <div className="rounded-2xl border border-black/10 bg-[#F7F7F5] p-6 space-y-4">
-              <h2 className="font-display text-lg font-semibold text-[#111111]">
+            <div className="rounded-2xl border border-white/10 bg-[#0E0E11] p-6 space-y-4">
+              <h2 className="font-display text-lg font-semibold text-white">
                 Inicia sesión para continuar
               </h2>
-              <p className="text-sm text-[#666664]">
+              <p className="text-sm text-white/60">
                 Necesitamos asociar tu pedido a una cuenta para enviarte el seguimiento y guardar tu historial.
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={() => void signInWithGoogle()}
-                  className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-[#111111] text-white hover:bg-[#2a2a2a] transition-colors"
+                  className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-white text-[#0A0A0A] hover:bg-white/90 transition-colors"
                 >
                   Continuar con Google
                 </button>
                 <Link
                   to="/cuenta"
-                  className="px-5 py-2.5 rounded-xl text-sm font-medium border border-black/15 bg-white hover:border-black transition-colors"
+                  className="px-5 py-2.5 rounded-xl text-sm font-medium border border-white/20 text-white hover:border-white transition-colors"
                 >
                   Usar email y contraseña
                 </Link>
@@ -247,13 +250,13 @@ export function CheckoutPage() {
           )}
 
           <form onSubmit={handleCheckout} className="space-y-6">
-            <h2 className="font-display text-xl font-semibold text-[#111111]">
+            <h2 className="font-display text-xl font-semibold text-white">
               Dirección de envío
             </h2>
 
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor="chk-fullname" className="block text-xs font-medium text-[#111111]">
+                <label htmlFor="chk-fullname" className="block text-xs font-medium text-white/80">
                   Nombre y apellidos *
                 </label>
                 <input
@@ -262,13 +265,13 @@ export function CheckoutPage() {
                   required
                   value={address.fullName}
                   onChange={(e) => setAddress({ ...address, fullName: e.target.value })}
-                  className="w-full h-11 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className={DARK_INPUT_CLS}
                 />
-                {errors.fullName && <p className="text-xs text-[#D9381E]">{errors.fullName}</p>}
+                {errors.fullName && <p className="text-xs text-[#FF8A7A]">{errors.fullName}</p>}
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="chk-line1" className="block text-xs font-medium text-[#111111]">
+                <label htmlFor="chk-line1" className="block text-xs font-medium text-white/80">
                   Calle, número, piso / puerta *
                 </label>
                 <input
@@ -277,14 +280,14 @@ export function CheckoutPage() {
                   required
                   value={address.line1}
                   onChange={(e) => setAddress({ ...address, line1: e.target.value })}
-                  className="w-full h-11 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className={DARK_INPUT_CLS}
                 />
-                {errors.line1 && <p className="text-xs text-[#D9381E]">{errors.line1}</p>}
+                {errors.line1 && <p className="text-xs text-[#FF8A7A]">{errors.line1}</p>}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label htmlFor="chk-city" className="block text-xs font-medium text-[#111111]">
+                  <label htmlFor="chk-city" className="block text-xs font-medium text-white/80">
                     Ciudad *
                   </label>
                   <input
@@ -293,13 +296,13 @@ export function CheckoutPage() {
                     required
                     value={address.city}
                     onChange={(e) => setAddress({ ...address, city: e.target.value })}
-                    className="w-full h-11 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                    className={DARK_INPUT_CLS}
                   />
-                  {errors.city && <p className="text-xs text-[#D9381E]">{errors.city}</p>}
+                  {errors.city && <p className="text-xs text-[#FF8A7A]">{errors.city}</p>}
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="chk-cp" className="block text-xs font-medium text-[#111111]">
+                  <label htmlFor="chk-cp" className="block text-xs font-medium text-white/80">
                     Código postal *
                   </label>
                   <input
@@ -308,17 +311,17 @@ export function CheckoutPage() {
                     required
                     value={address.postalCode}
                     onChange={(e) => setAddress({ ...address, postalCode: e.target.value })}
-                    className="w-full h-11 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                    className={DARK_INPUT_CLS}
                   />
                   {errors.postalCode && (
-                    <p className="text-xs text-[#D9381E]">{errors.postalCode}</p>
+                    <p className="text-xs text-[#FF8A7A]">{errors.postalCode}</p>
                   )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label htmlFor="chk-country" className="block text-xs font-medium text-[#111111]">
+                  <label htmlFor="chk-country" className="block text-xs font-medium text-white/80">
                     País *
                   </label>
                   <input
@@ -327,13 +330,13 @@ export function CheckoutPage() {
                     required
                     value={address.country}
                     onChange={(e) => setAddress({ ...address, country: e.target.value })}
-                    className="w-full h-11 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                    className={DARK_INPUT_CLS}
                   />
-                  {errors.country && <p className="text-xs text-[#D9381E]">{errors.country}</p>}
+                  {errors.country && <p className="text-xs text-[#FF8A7A]">{errors.country}</p>}
                 </div>
 
                 <div className="space-y-1.5">
-                  <label htmlFor="chk-phone" className="block text-xs font-medium text-[#111111]">
+                  <label htmlFor="chk-phone" className="block text-xs font-medium text-white/80">
                     Teléfono de contacto
                   </label>
                   <input
@@ -341,14 +344,14 @@ export function CheckoutPage() {
                     type="tel"
                     value={address.phone || ''}
                     onChange={(e) => setAddress({ ...address, phone: e.target.value })}
-                    className="w-full h-11 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                    className={DARK_INPUT_CLS}
                   />
                 </div>
               </div>
             </div>
 
             {submitError && (
-              <div className="rounded-xl border border-[#D9381E]/30 bg-[#D9381E]/5 p-4 text-sm text-[#111111]">
+              <div className="rounded-xl border border-[#D9381E]/40 bg-[#D9381E]/15 p-4 text-sm text-white">
                 {submitError}
               </div>
             )}
@@ -356,7 +359,7 @@ export function CheckoutPage() {
             <button
               type="submit"
               disabled={processing || !user}
-              className="w-full h-12 px-6 rounded-xl bg-[#111111] text-white text-sm font-semibold hover:bg-[#2a2a2a] disabled:opacity-45 transition-colors"
+              className="w-full h-12 px-6 rounded-xl bg-white text-[#0A0A0A] text-sm font-semibold hover:bg-white/90 disabled:opacity-45 transition-colors"
             >
               {processing
                 ? 'Conectando con Stripe Checkout...'
@@ -366,49 +369,50 @@ export function CheckoutPage() {
         </div>
 
         {/* Right: Order Summary */}
-        <aside className="lg:col-span-5 rounded-2xl border border-black/10 bg-[#F7F7F5] p-6 space-y-6">
-          <h2 className="font-display text-xl font-semibold text-[#111111]">
+        <aside className="lg:col-span-5 rounded-2xl border border-white/10 bg-[#0E0E11] p-6 space-y-6">
+          <h2 className="font-display text-xl font-semibold text-white">
             Resumen del pedido
           </h2>
 
-          <ul className="divide-y divide-black/10">
+          <ul className="divide-y divide-white/10">
             {cart.map((item) => (
-              <li key={item.productId} className="py-4 first:pt-0 flex items-center gap-4">
+              <li key={`${item.productId}::${item.size}`} className="py-4 first:pt-0 flex items-center gap-4">
                 <div className="w-14 shrink-0">
                   <SRA3PosterFrame
                     src={item.image}
                     alt={item.name}
                     interactiveTilt={false}
+                    variant="wall-mounted"
                     compact
                   />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-[#111111] truncate">{item.name}</p>
-                  <p className="text-xs text-[#666664]">
-                    {item.artistName} · {item.quantity} ud{item.quantity > 1 ? 's' : ''}.
+                  <p className="text-sm font-medium text-white truncate">{item.name}</p>
+                  <p className="text-xs text-white/55">
+                    {item.artistName} · {item.size} · {item.quantity} ud{item.quantity > 1 ? 's' : ''}.
                   </p>
                 </div>
-                <span className="font-num text-sm text-[#111111] shrink-0">
+                <span className="font-num text-sm text-white shrink-0">
                   {formatEuro(item.price * item.quantity)}
                 </span>
               </li>
             ))}
           </ul>
 
-          <div className="border-t border-black/10 pt-4 space-y-2 text-sm">
-            <div className="flex justify-between text-[#666664]">
+          <div className="border-t border-white/10 pt-4 space-y-2 text-sm">
+            <div className="flex justify-between text-white/60">
               <span>Subtotal</span>
-              <span className="font-num text-[#111111]">
+              <span className="font-num text-white">
                 {formatEuro(cartTotals.subtotal)}
               </span>
             </div>
-            <div className="flex justify-between text-[#666664]">
+            <div className="flex justify-between text-white/60">
               <span>Envío en tubo rígido</span>
-              <span className="font-num text-[#111111]">
+              <span className="font-num text-white">
                 {cartTotals.shippingCost === 0 ? 'Gratis' : formatEuro(cartTotals.shippingCost)}
               </span>
             </div>
-            <div className="flex justify-between pt-3 border-t border-black/10 text-base font-semibold text-[#111111]">
+            <div className="flex justify-between pt-3 border-t border-white/10 text-base font-semibold text-white">
               <span>Total</span>
               <span className="font-num">{formatEuro(cartTotals.total)}</span>
             </div>

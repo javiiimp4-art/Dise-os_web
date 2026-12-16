@@ -41,6 +41,11 @@ const ORDER_STATUSES: OrderStatus[] = [
 
 const PAYMENT_STATUSES: PaymentStatus[] = ['pending', 'paid', 'failed', 'refunded'];
 
+const INPUT_CLS =
+  'w-full h-10 px-3.5 rounded-xl text-sm bg-[#141418] text-white placeholder:text-white/35 border border-white/15 focus:outline-none focus:border-white/50';
+const TEXTAREA_CLS =
+  'w-full p-3.5 rounded-xl text-sm bg-[#141418] text-white placeholder:text-white/35 border border-white/15 focus:outline-none focus:border-white/50';
+
 export function AdminPage() {
   const { user, authReady, isAdmin, signInWithGoogle, getIdToken } = useAuth();
   const {
@@ -251,7 +256,6 @@ export function AdminPage() {
 
     setSavingProduct(true);
     try {
-      const path = `products/${id}`;
       if (editingProductId) {
         await updateDoc(doc(db, 'products', id), {
           name: pName.trim(),
@@ -422,32 +426,32 @@ export function AdminPage() {
 
   if (!authReady) {
     return (
-      <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 py-16">
-        <div className="h-48 rounded-2xl bg-[#F7F7F5] animate-pulse" />
+      <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 pt-28 pb-16">
+        <div className="h-48 rounded-2xl bg-white/[0.06] animate-pulse" />
       </main>
     );
   }
 
   if (!user) {
     return (
-      <main className="max-w-[540px] mx-auto px-4 sm:px-6 py-20 text-center space-y-5">
-        <h1 className="font-display text-3xl font-semibold text-[#111111]">
+      <main className="max-w-[540px] mx-auto px-4 sm:px-6 pt-28 pb-24 text-center space-y-5 text-[#F5F5F4]">
+        <h1 className="font-display text-3xl font-semibold text-white">
           Panel de administración
         </h1>
-        <p className="text-sm text-[#666664]">
+        <p className="text-sm text-white/60">
           Inicia sesión con tu cuenta de administrador para gestionar pósters, artistas, inventario y pedidos.
         </p>
         <div className="pt-2 flex flex-wrap justify-center gap-3">
           <button
             type="button"
             onClick={() => void signInWithGoogle()}
-            className="px-6 py-3 rounded-xl text-sm font-semibold bg-[#111111] text-white hover:bg-[#2a2a2a] transition-colors"
+            className="px-6 py-3 rounded-xl text-sm font-semibold bg-white text-[#0A0A0A] hover:bg-white/90 transition-colors"
           >
             Entrar con Google
           </button>
           <Link
             to="/cuenta"
-            className="px-6 py-3 rounded-xl text-sm font-medium border border-black/15 hover:border-black transition-colors"
+            className="px-6 py-3 rounded-xl text-sm font-medium border border-white/20 text-white hover:border-white transition-colors"
           >
             Ir a Mi cuenta
           </Link>
@@ -458,17 +462,17 @@ export function AdminPage() {
 
   if (!isAdmin) {
     return (
-      <main className="max-w-[560px] mx-auto px-4 sm:px-6 py-20 text-center space-y-4">
-        <h1 className="font-display text-3xl font-semibold text-[#111111]">
+      <main className="max-w-[560px] mx-auto px-4 sm:px-6 pt-28 pb-24 text-center space-y-4 text-[#F5F5F4]">
+        <h1 className="font-display text-3xl font-semibold text-white">
           Acceso restringido
         </h1>
-        <p className="text-sm text-[#666664]">
+        <p className="text-sm text-white/60">
           Tu cuenta ({user.email}) no tiene permisos de administración.
         </p>
         <div className="pt-2">
           <Link
             to="/"
-            className="inline-block rounded-xl px-5 py-2.5 text-sm font-medium bg-[#111111] text-white"
+            className="inline-block rounded-xl px-5 py-2.5 text-sm font-semibold bg-white text-[#0A0A0A]"
           >
             Volver a la tienda
           </Link>
@@ -480,26 +484,26 @@ export function AdminPage() {
   const displayProducts = isSeedPreview ? products : adminProducts;
 
   return (
-    <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 py-10 sm:py-12 space-y-8">
+    <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 pt-24 pb-16 space-y-8 text-[#F5F5F4]">
       {/* Header */}
-      <div className="border-b border-black/10 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div className="border-b border-white/10 pb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-[#111111]">
+          <h1 className="font-display text-3xl font-semibold tracking-tight text-white">
             Administración
           </h1>
-          <p className="text-sm text-[#666664] mt-1">
+          <p className="text-sm text-white/60 mt-1">
             Gestiona pósters SRA3, artistas dinámicos, inventario y pedidos.
           </p>
         </div>
 
         {envStatus && (
-          <div className="text-xs text-[#666664] flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="text-xs text-white/60 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>
-              Stripe: <strong className="text-[#111111]">{envStatus.stripeConfigured ? 'Activo' : 'Sin STRIPE_SECRET_KEY'}</strong>
+              Stripe: <strong className="text-white">{envStatus.stripeConfigured ? 'Activo' : 'Sin STRIPE_SECRET_KEY'}</strong>
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              Almacenamiento: <strong className="text-[#111111]">{envStatus.blobConfigured ? 'Vercel Blob' : 'Local (/uploads)'}</strong>
+              Almacenamiento: <strong className="text-white">{envStatus.blobConfigured ? 'Vercel Blob' : 'Local (/uploads)'}</strong>
             </span>
           </div>
         )}
@@ -507,19 +511,19 @@ export function AdminPage() {
 
       {/* Seed Banner if Firestore not yet initialized */}
       {isSeedPreview && (
-        <div className="rounded-2xl border border-black/15 bg-[#F7F7F5] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-2xl border border-white/15 bg-[#0E0E11] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-semibold text-[#111111]">
+            <p className="text-sm font-semibold text-white">
               Base de datos lista para inicializar
             </p>
-            <p className="text-xs text-[#666664] mt-0.5">
+            <p className="text-xs text-white/60 mt-0.5">
               Guarda los artistas iniciales (La Pantera, Yung Beef, Jay Wheeler, Clarent, Beny Jr) y tus pósters base en Firestore para editarlos libremente.
             </p>
           </div>
           <button
             type="button"
             onClick={() => void seedInitialCatalog().then(() => loadAdminData())}
-            className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#111111] text-white hover:bg-[#2a2a2a] whitespace-nowrap shrink-0"
+            className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-white text-[#0A0A0A] hover:bg-white/90 whitespace-nowrap shrink-0"
           >
             Inicializar catálogo en Firestore
           </button>
@@ -527,12 +531,12 @@ export function AdminPage() {
       )}
 
       {feedback && (
-        <div className="rounded-xl border border-black/10 bg-[#F7F7F5] px-4 py-3 text-sm text-[#111111] flex items-center justify-between">
+        <div className="rounded-xl border border-white/15 bg-[#121216] px-4 py-3 text-sm text-white flex items-center justify-between">
           <span>{feedback}</span>
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="text-xs text-[#666664] hover:text-[#111111]"
+            className="text-xs text-white/60 hover:text-white"
           >
             Cerrar
           </button>
@@ -540,14 +544,14 @@ export function AdminPage() {
       )}
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-black/10">
+      <div className="flex items-center gap-2 border-b border-white/10">
         <button
           type="button"
           onClick={() => setTab('products')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
             tab === 'products'
-              ? 'border-[#111111] text-[#111111]'
-              : 'border-transparent text-[#666664] hover:text-[#111111]'
+              ? 'border-white text-white'
+              : 'border-transparent text-white/55 hover:text-white'
           }`}
         >
           Productos ({displayProducts.length})
@@ -557,8 +561,8 @@ export function AdminPage() {
           onClick={() => setTab('artists')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
             tab === 'artists'
-              ? 'border-[#111111] text-[#111111]'
-              : 'border-transparent text-[#666664] hover:text-[#111111]'
+              ? 'border-white text-white'
+              : 'border-transparent text-white/55 hover:text-white'
           }`}
         >
           Artistas ({artists.length})
@@ -568,8 +572,8 @@ export function AdminPage() {
           onClick={() => setTab('orders')}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
             tab === 'orders'
-              ? 'border-[#111111] text-[#111111]'
-              : 'border-transparent text-[#666664] hover:text-[#111111]'
+              ? 'border-white text-white'
+              : 'border-transparent text-white/55 hover:text-white'
           }`}
         >
           Pedidos ({orders.length})
@@ -582,17 +586,17 @@ export function AdminPage() {
           {/* Create / Edit Product Form */}
           <form
             onSubmit={handleSaveProduct}
-            className="lg:col-span-5 rounded-2xl border border-black/10 p-6 space-y-4 bg-white"
+            className="lg:col-span-5 rounded-2xl border border-white/10 p-6 space-y-4 bg-[#0E0E11]"
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl font-semibold text-[#111111]">
+              <h2 className="font-display text-xl font-semibold text-white">
                 {editingProductId ? 'Editar póster' : 'Nuevo póster'}
               </h2>
               {editingProductId && (
                 <button
                   type="button"
                   onClick={resetProductForm}
-                  className="text-xs text-[#666664] underline"
+                  className="text-xs text-white/60 underline hover:text-white"
                 >
                   Cancelar edición
                 </button>
@@ -606,14 +610,15 @@ export function AdminPage() {
                   src={pImage}
                   alt={pName || 'Vista previa SRA3'}
                   interactiveTilt={false}
+                  variant="wall-mounted"
                   compact
                 />
               </div>
               <div className="col-span-2 space-y-2.5">
-                <label className="block text-xs font-medium text-[#111111]">
+                <label className="block text-xs font-medium text-white/80">
                   Imagen del póster *
                 </label>
-                <label className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 border border-black/15 text-xs font-medium cursor-pointer hover:border-[#111111] transition-colors">
+                <label className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 border border-white/20 text-xs font-medium text-white cursor-pointer hover:border-white transition-colors">
                   <Upload className="w-3.5 h-3.5" />
                   <span>{uploadingImage ? 'Subiendo...' : 'Subir archivo'}</span>
                   <input
@@ -632,16 +637,16 @@ export function AdminPage() {
                   value={pImage}
                   onChange={(e) => setPImage(e.target.value)}
                   placeholder="o pega URL https://..."
-                  className="w-full h-9 px-3 rounded-xl text-xs border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className="w-full h-9 px-3 rounded-xl text-xs bg-[#141418] text-white placeholder:text-white/35 border border-white/15 focus:outline-none focus:border-white/50"
                 />
-                <p className="text-[11px] text-[#666664]">
-                  Se presentará intacta en formato SRA3 sobre fondo blanco sin recorte.
+                <p className="text-[11px] text-white/55">
+                  Se presentará intacta sin recorte en la galería y anillo 3D.
                 </p>
               </div>
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="prod-name" className="block text-xs font-medium text-[#111111]">
+              <label htmlFor="prod-name" className="block text-xs font-medium text-white/80">
                 Nombre del póster *
               </label>
               <input
@@ -653,13 +658,13 @@ export function AdminPage() {
                   setPName(e.target.value);
                   if (!editingProductId) setPSlug(slugify(e.target.value));
                 }}
-                className="w-full h-10 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                className={INPUT_CLS}
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label htmlFor="prod-slug" className="block text-xs font-medium text-[#111111]">
+                <label htmlFor="prod-slug" className="block text-xs font-medium text-white/80">
                   Slug URL *
                 </label>
                 <input
@@ -668,12 +673,12 @@ export function AdminPage() {
                   required
                   value={pSlug}
                   onChange={(e) => setPSlug(slugify(e.target.value))}
-                  className="w-full h-10 px-3.5 rounded-xl text-xs font-mono border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className="w-full h-10 px-3.5 rounded-xl text-xs font-mono bg-[#141418] text-white border border-white/15 focus:outline-none focus:border-white/50"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="prod-artist" className="block text-xs font-medium text-[#111111]">
+                <label htmlFor="prod-artist" className="block text-xs font-medium text-white/80">
                   Artista *
                 </label>
                 <select
@@ -681,10 +686,10 @@ export function AdminPage() {
                   required
                   value={pArtistId}
                   onChange={(e) => setPArtistId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl text-sm border border-black/15 bg-white focus:outline-none focus:border-[#111111]"
+                  className="w-full h-10 px-3 rounded-xl text-sm border border-white/15 bg-[#141418] text-white focus:outline-none focus:border-white/50"
                 >
                   {artists.map((a) => (
-                    <option key={a.id} value={a.id}>
+                    <option key={a.id} value={a.id} className="bg-[#111114] text-white">
                       {a.name}
                     </option>
                   ))}
@@ -694,7 +699,7 @@ export function AdminPage() {
 
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label htmlFor="prod-price" className="block text-xs font-medium text-[#111111]">
+                <label htmlFor="prod-price" className="block text-xs font-medium text-white/80">
                   Precio (€) *
                 </label>
                 <input
@@ -705,12 +710,12 @@ export function AdminPage() {
                   required
                   value={pPrice}
                   onChange={(e) => setPPrice(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl text-sm font-num border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className="w-full h-10 px-3 rounded-xl text-sm font-num bg-[#141418] text-white border border-white/15 focus:outline-none focus:border-white/50"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="prod-stock" className="block text-xs font-medium text-[#111111]">
+                <label htmlFor="prod-stock" className="block text-xs font-medium text-white/80">
                   Stock *
                 </label>
                 <input
@@ -720,12 +725,12 @@ export function AdminPage() {
                   required
                   value={pStock}
                   onChange={(e) => setPStock(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl text-sm font-num border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className="w-full h-10 px-3 rounded-xl text-sm font-num bg-[#141418] text-white border border-white/15 focus:outline-none focus:border-white/50"
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="prod-size" className="block text-xs font-medium text-[#111111]">
+                <label htmlFor="prod-size" className="block text-xs font-medium text-white/80">
                   Tamaño *
                 </label>
                 <input
@@ -734,14 +739,14 @@ export function AdminPage() {
                   required
                   value={pSize}
                   onChange={(e) => setPSize(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl text-xs border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className="w-full h-10 px-3 rounded-xl text-xs bg-[#141418] text-white border border-white/15 focus:outline-none focus:border-white/50"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label htmlFor="prod-category" className="block text-xs font-medium text-[#111111]">
+                <label htmlFor="prod-category" className="block text-xs font-medium text-white/80">
                   Categoría
                 </label>
                 <input
@@ -749,12 +754,12 @@ export function AdminPage() {
                   type="text"
                   value={pCategory}
                   onChange={(e) => setPCategory(e.target.value)}
-                  className="w-full h-10 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className={INPUT_CLS}
                 />
               </div>
 
               <div className="space-y-1">
-                <label htmlFor="prod-tags" className="block text-xs font-medium text-[#111111]">
+                <label htmlFor="prod-tags" className="block text-xs font-medium text-white/80">
                   Tags (separados por coma)
                 </label>
                 <input
@@ -762,13 +767,13 @@ export function AdminPage() {
                   type="text"
                   value={pTags}
                   onChange={(e) => setPTags(e.target.value)}
-                  className="w-full h-10 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className={INPUT_CLS}
                 />
               </div>
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="prod-desc" className="block text-xs font-medium text-[#111111]">
+              <label htmlFor="prod-desc" className="block text-xs font-medium text-white/80">
                 Descripción
               </label>
               <textarea
@@ -776,16 +781,16 @@ export function AdminPage() {
                 rows={3}
                 value={pDescription}
                 onChange={(e) => setPDescription(e.target.value)}
-                className="w-full p-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                className={TEXTAREA_CLS}
               />
             </div>
 
-            <label className="flex items-center gap-2.5 text-sm text-[#111111] cursor-pointer">
+            <label className="flex items-center gap-2.5 text-sm text-white/90 cursor-pointer">
               <input
                 type="checkbox"
                 checked={pAvailable}
                 onChange={(e) => setPAvailable(e.target.checked)}
-                className="w-4 h-4 accent-[#111111] rounded"
+                className="w-4 h-4 accent-white rounded"
               />
               <span>Producto activo y visible en la tienda</span>
             </label>
@@ -793,7 +798,7 @@ export function AdminPage() {
             <button
               type="submit"
               disabled={savingProduct || uploadingImage}
-              className="w-full h-11 px-4 rounded-xl bg-[#111111] text-white text-sm font-semibold hover:bg-[#2a2a2a] disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-2"
+              className="w-full h-11 px-4 rounded-xl bg-white text-[#0A0A0A] text-sm font-semibold hover:bg-white/90 disabled:opacity-50 transition-colors inline-flex items-center justify-center gap-2"
             >
               <Plus className="w-4 h-4" />
               <span>
@@ -811,31 +816,32 @@ export function AdminPage() {
             {displayProducts.map((product) => (
               <div
                 key={product.id}
-                className="rounded-2xl border border-black/10 p-4 flex items-center gap-4 bg-white"
+                className="rounded-2xl border border-white/10 p-4 flex items-center gap-4 bg-[#0E0E11]"
               >
                 <div className="w-14 shrink-0">
                   <SRA3PosterFrame
                     src={product.image}
                     alt={product.name}
                     interactiveTilt={false}
+                    variant="wall-mounted"
                     compact
                   />
                 </div>
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-[#111111] truncate">
+                    <h3 className="text-sm font-semibold text-white truncate">
                       {product.name}
                     </h3>
-                    <span className="font-num text-sm text-[#111111] shrink-0">
+                    <span className="font-num text-sm text-white shrink-0">
                       {formatEuro(product.price)}
                     </span>
                   </div>
-                  <p className="text-xs text-[#666664] mt-0.5">
+                  <p className="text-xs text-white/55 mt-0.5">
                     {product.artistName} · Stock:{' '}
                     <span
                       className={`font-num font-medium ${
-                        product.stock === 0 ? 'text-[#D9381E]' : 'text-[#111111]'
+                        product.stock === 0 ? 'text-[#FF6B57]' : 'text-white'
                       }`}
                     >
                       {product.stock}
@@ -848,7 +854,7 @@ export function AdminPage() {
                   <button
                     type="button"
                     onClick={() => void handleToggleProductAvailable(product)}
-                    className="px-3 py-1.5 rounded-lg text-xs border border-black/15 hover:border-black transition-colors"
+                    className="px-3 py-1.5 rounded-lg text-xs border border-white/20 text-white hover:border-white transition-colors"
                   >
                     {product.available ? 'Ocultar' : 'Activar'}
                   </button>
@@ -856,7 +862,7 @@ export function AdminPage() {
                     type="button"
                     onClick={() => handleEditProduct(product)}
                     aria-label={`Editar "${product.name}"`}
-                    className="w-9 h-9 rounded-lg flex items-center justify-center border border-black/15 hover:border-black transition-colors"
+                    className="w-9 h-9 rounded-lg flex items-center justify-center border border-white/20 text-white hover:border-white transition-colors"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
@@ -873,7 +879,7 @@ export function AdminPage() {
                       type="button"
                       onClick={() => setConfirmDeleteProductId(product.id)}
                       aria-label={`Eliminar "${product.name}"`}
-                      className="w-9 h-9 rounded-lg flex items-center justify-center border border-black/15 text-[#D9381E] hover:border-[#D9381E] transition-colors"
+                      className="w-9 h-9 rounded-lg flex items-center justify-center border border-white/20 text-[#FF6B57] hover:border-[#FF6B57] transition-colors"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -890,17 +896,17 @@ export function AdminPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           <form
             onSubmit={handleSaveArtist}
-            className="lg:col-span-5 rounded-2xl border border-black/10 p-6 space-y-4 bg-white"
+            className="lg:col-span-5 rounded-2xl border border-white/10 p-6 space-y-4 bg-[#0E0E11]"
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl font-semibold text-[#111111]">
+              <h2 className="font-display text-xl font-semibold text-white">
                 {editingArtistId ? 'Editar artista' : 'Nuevo artista'}
               </h2>
               {editingArtistId && (
                 <button
                   type="button"
                   onClick={resetArtistForm}
-                  className="text-xs text-[#666664] underline"
+                  className="text-xs text-white/60 underline hover:text-white"
                 >
                   Cancelar
                 </button>
@@ -908,7 +914,7 @@ export function AdminPage() {
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="art-name" className="block text-xs font-medium text-[#111111]">
+              <label htmlFor="art-name" className="block text-xs font-medium text-white/80">
                 Nombre del artista *
               </label>
               <input
@@ -920,12 +926,12 @@ export function AdminPage() {
                   setAName(e.target.value);
                   if (!editingArtistId) setASlug(slugify(e.target.value));
                 }}
-                className="w-full h-10 px-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                className={INPUT_CLS}
               />
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="art-slug" className="block text-xs font-medium text-[#111111]">
+              <label htmlFor="art-slug" className="block text-xs font-medium text-white/80">
                 Slug URL *
               </label>
               <input
@@ -934,12 +940,12 @@ export function AdminPage() {
                 required
                 value={aSlug}
                 onChange={(e) => setASlug(slugify(e.target.value))}
-                className="w-full h-10 px-3.5 rounded-xl text-xs font-mono border border-black/15 focus:outline-none focus:border-[#111111]"
+                className="w-full h-10 px-3.5 rounded-xl text-xs font-mono bg-[#141418] text-white border border-white/15 focus:outline-none focus:border-white/50"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="art-image" className="block text-xs font-medium text-[#111111]">
+              <label htmlFor="art-image" className="block text-xs font-medium text-white/80">
                 Imagen (opcional)
               </label>
               <div className="flex items-center gap-2">
@@ -949,9 +955,9 @@ export function AdminPage() {
                   value={aImage}
                   onChange={(e) => setAImage(e.target.value)}
                   placeholder="URL de imagen opcional"
-                  className="flex-1 h-10 px-3.5 rounded-xl text-xs border border-black/15 focus:outline-none focus:border-[#111111]"
+                  className="flex-1 h-10 px-3.5 rounded-xl text-xs bg-[#141418] text-white placeholder:text-white/35 border border-white/15 focus:outline-none focus:border-white/50"
                 />
-                <label className="h-10 px-3 rounded-xl inline-flex items-center gap-1.5 border border-black/15 text-xs font-medium cursor-pointer hover:border-[#111111]">
+                <label className="h-10 px-3 rounded-xl inline-flex items-center gap-1.5 border border-white/20 text-xs font-medium text-white cursor-pointer hover:border-white">
                   <Upload className="w-3.5 h-3.5" />
                   <span>Subir</span>
                   <input
@@ -968,7 +974,7 @@ export function AdminPage() {
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="art-desc" className="block text-xs font-medium text-[#111111]">
+              <label htmlFor="art-desc" className="block text-xs font-medium text-white/80">
                 Descripción (opcional)
               </label>
               <textarea
@@ -976,14 +982,14 @@ export function AdminPage() {
                 rows={3}
                 value={aDescription}
                 onChange={(e) => setADescription(e.target.value)}
-                className="w-full p-3.5 rounded-xl text-sm border border-black/15 focus:outline-none focus:border-[#111111]"
+                className={TEXTAREA_CLS}
               />
             </div>
 
             <button
               type="submit"
               disabled={savingArtist}
-              className="w-full h-11 px-4 rounded-xl bg-[#111111] text-white text-sm font-semibold hover:bg-[#2a2a2a] disabled:opacity-50 transition-colors"
+              className="w-full h-11 px-4 rounded-xl bg-white text-[#0A0A0A] text-sm font-semibold hover:bg-white/90 disabled:opacity-50 transition-colors"
             >
               {savingArtist
                 ? 'Guardando...'
@@ -993,15 +999,15 @@ export function AdminPage() {
             </button>
           </form>
 
-          <div className="lg:col-span-7 divide-y divide-black/10 rounded-2xl border border-black/10 bg-white overflow-hidden">
+          <div className="lg:col-span-7 divide-y divide-white/10 rounded-2xl border border-white/10 bg-[#0E0E11] overflow-hidden">
             {artists.map((artist) => (
               <div
                 key={artist.id}
                 className="p-4 flex items-center justify-between gap-4"
               >
                 <div className="min-w-0">
-                  <h3 className="text-sm font-semibold text-[#111111]">{artist.name}</h3>
-                  <p className="font-mono text-xs text-[#666664]">/posters/{artist.slug}</p>
+                  <h3 className="text-sm font-semibold text-white">{artist.name}</h3>
+                  <p className="font-mono text-xs text-white/55">/posters/{artist.slug}</p>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
@@ -1009,7 +1015,7 @@ export function AdminPage() {
                     type="button"
                     onClick={() => handleEditArtist(artist)}
                     aria-label={`Editar "${artist.name}"`}
-                    className="w-9 h-9 rounded-lg flex items-center justify-center border border-black/15 hover:border-black"
+                    className="w-9 h-9 rounded-lg flex items-center justify-center border border-white/20 text-white hover:border-white"
                   >
                     <Pencil className="w-3.5 h-3.5" />
                   </button>
@@ -1026,7 +1032,7 @@ export function AdminPage() {
                       type="button"
                       onClick={() => setConfirmDeleteArtistId(artist.id)}
                       aria-label={`Eliminar "${artist.name}"`}
-                      className="w-9 h-9 rounded-lg flex items-center justify-center border border-black/15 text-[#D9381E] hover:border-[#D9381E]"
+                      className="w-9 h-9 rounded-lg flex items-center justify-center border border-white/20 text-[#FF6B57] hover:border-[#FF6B57]"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -1042,29 +1048,29 @@ export function AdminPage() {
       {tab === 'orders' && (
         <div className="space-y-4">
           {loadingOrders ? (
-            <div className="h-32 rounded-2xl bg-[#F7F7F5] animate-pulse" />
+            <div className="h-32 rounded-2xl bg-white/[0.06] animate-pulse" />
           ) : orders.length === 0 ? (
-            <div className="rounded-2xl border border-black/10 bg-[#F7F7F5] p-12 text-center text-sm text-[#666664]">
+            <div className="rounded-2xl border border-white/10 bg-[#0E0E11] p-12 text-center text-sm text-white/60">
               Todavía no se han registrado pedidos en Firestore.
             </div>
           ) : (
             orders.map((order) => (
               <article
                 key={order.id}
-                className="rounded-2xl border border-black/10 p-5 bg-white space-y-4"
+                className="rounded-2xl border border-white/10 p-5 bg-[#0E0E11] space-y-4"
               >
-                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-black/10 pb-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
                   <div>
-                    <span className="font-num text-sm font-semibold text-[#111111]">
+                    <span className="font-num text-sm font-semibold text-white">
                       {order.orderNumber}
                     </span>
-                    <p className="text-xs text-[#666664] mt-0.5">
+                    <p className="text-xs text-white/55 mt-0.5">
                       {order.customerName} ({order.customerEmail})
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3">
-                    <label className="text-xs text-[#666664] flex items-center gap-1.5">
+                    <label className="text-xs text-white/60 flex items-center gap-1.5">
                       <span>Estado:</span>
                       <select
                         value={order.status}
@@ -1075,17 +1081,17 @@ export function AdminPage() {
                             order.paymentStatus
                           )
                         }
-                        className="h-9 px-2.5 rounded-lg text-xs border border-black/15 bg-white text-[#111111]"
+                        className="h-9 px-2.5 rounded-lg text-xs border border-white/15 bg-[#141418] text-white"
                       >
                         {ORDER_STATUSES.map((st) => (
-                          <option key={st} value={st}>
+                          <option key={st} value={st} className="bg-[#111114] text-white">
                             {st}
                           </option>
                         ))}
                       </select>
                     </label>
 
-                    <label className="text-xs text-[#666664] flex items-center gap-1.5">
+                    <label className="text-xs text-white/60 flex items-center gap-1.5">
                       <span>Pago:</span>
                       <select
                         value={order.paymentStatus}
@@ -1096,17 +1102,17 @@ export function AdminPage() {
                             e.target.value as PaymentStatus
                           )
                         }
-                        className="h-9 px-2.5 rounded-lg text-xs border border-black/15 bg-white text-[#111111]"
+                        className="h-9 px-2.5 rounded-lg text-xs border border-white/15 bg-[#141418] text-white"
                       >
                         {PAYMENT_STATUSES.map((ps) => (
-                          <option key={ps} value={ps}>
+                          <option key={ps} value={ps} className="bg-[#111114] text-white">
                             {ps}
                           </option>
                         ))}
                       </select>
                     </label>
 
-                    <span className="font-num text-sm font-semibold text-[#111111]">
+                    <span className="font-num text-sm font-semibold text-white">
                       {formatEuro(order.total)}
                     </span>
                   </div>
@@ -1116,13 +1122,13 @@ export function AdminPage() {
                   <ul className="space-y-1.5 text-sm">
                     {order.items.map((item, idx) => (
                       <li key={item.id || idx} className="flex justify-between">
-                        <span>
-                          <span className="font-num text-xs text-[#666664] mr-2">
+                        <span className="text-white/90">
+                          <span className="font-num text-xs text-white/55 mr-2">
                             {item.quantity}×
                           </span>
                           {item.productName} ({item.artistName})
                         </span>
-                        <span className="font-num text-xs">
+                        <span className="font-num text-xs text-white/80">
                           {formatEuro(item.price * item.quantity)}
                         </span>
                       </li>
@@ -1130,7 +1136,7 @@ export function AdminPage() {
                   </ul>
                 )}
 
-                <p className="text-xs text-[#666664]">
+                <p className="text-xs text-white/55">
                   Envío: {order.shippingAddress.fullName}, {order.shippingAddress.line1},{' '}
                   {order.shippingAddress.postalCode} {order.shippingAddress.city},{' '}
                   {order.shippingAddress.country}

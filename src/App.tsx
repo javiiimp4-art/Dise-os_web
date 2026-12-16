@@ -20,7 +20,7 @@ function StoreShell() {
   const { cartNotice, clearCartNotice, isCartOpen } = useStore();
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#111111]">
+    <div className="min-h-screen flex flex-col bg-[#050505] text-[#F5F5F4]">
       <Header searchQuery={searchQuery} onSearchChange={setSearchQuery} />
 
       <div className="flex-1">
@@ -83,7 +83,7 @@ function StoreShell() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 right-5 z-40 rounded-xl bg-[#111111] text-white px-4 py-3 text-xs font-medium shadow-lg flex items-center gap-3 max-w-xs"
+          className="fixed bottom-5 right-5 z-40 rounded-xl bg-[#141418] text-white border border-white/15 px-4 py-3 text-xs font-medium shadow-2xl flex items-center gap-3 max-w-xs"
         >
           <span>{cartNotice}</span>
           <button
