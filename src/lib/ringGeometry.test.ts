@@ -14,21 +14,24 @@ test('normalizeAngleDeg wraps values cleanly to [-180, 180]', () => {
   assert.equal(normalizeAngleDeg(540), 180);
 });
 
-test('computeRingLayout keeps cards within horizontal viewport bounds on mobile and desktop', () => {
-  const mobile = computeRingLayout(9, 390, 844);
-  const mobileProjectedHalf =
-    mobile.radius * (mobile.perspective / (mobile.perspective + mobile.radius)) +
-    mobile.cardWidth * 0.16;
-  assert.ok(mobileProjectedHalf <= 390 * 0.48, `Mobile overflow: ${mobileProjectedHalf}`);
-  assert.ok(mobile.cardWidth >= 92);
+test('computeRingLayout adapts cleanly to mobile, tablet, desktop, and ultrawide widths', () => {
+  const mobile = computeRingLayout(26, 390, 844);
+  const mobileStepRad = (mobile.stepDeg * Math.PI) / 180;
+  const mobileFrontSpacing = mobile.radius * Math.sin(mobileStepRad);
+  assert.ok(mobileFrontSpacing >= mobile.cardWidth, `Mobile cards slice: ${mobileFrontSpacing} < ${mobile.cardWidth}`);
+  assert.ok(mobile.cardWidth >= 100);
 
-  const desktop = computeRingLayout(9, 1440, 900);
+  const desktop = computeRingLayout(26, 1440, 900);
+  const desktopProjectedHalf =
+    desktop.radius * (desktop.perspective / (desktop.perspective + desktop.radius)) +
+    desktop.cardWidth * 0.22;
+  assert.ok(desktopProjectedHalf <= 1440 * 0.48, `Desktop overflow: ${desktopProjectedHalf}`);
+  assert.ok(desktopProjectedHalf >= 1440 * 0.35, `Desktop should span wide: ${desktopProjectedHalf}`);
   assert.ok(desktop.cardWidth > mobile.cardWidth);
   assert.ok(desktop.radius > mobile.radius);
 
-  // Many posters shrink cleanly so they remain inside the viewport
-  const dense = computeRingLayout(20, 1440, 900);
-  assert.ok(dense.cardWidth <= desktop.cardWidth);
+  const wide = computeRingLayout(26, 1920, 1080);
+  assert.ok(wide.radius > desktop.radius);
 });
 
 test('computeRingCardPose gives front card largest scale, highest opacity, and top zIndex', () => {

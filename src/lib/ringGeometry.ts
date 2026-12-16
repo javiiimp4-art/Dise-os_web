@@ -23,8 +23,8 @@ export function normalizeAngleDeg(deg: number): number {
 }
 
 /**
- * Computes responsive 3D orbital ring geometry so all posters fit comfortably
- * within the viewport without overlapping or clipping off-screen.
+ * Computes responsive 3D horizontal orbital ring geometry so all posters adapt
+ * to the full comfortable width of the screen without clipping off-screen.
  */
 export function computeRingLayout(
   count: number,
@@ -37,47 +37,66 @@ export function computeRingLayout(
   const isMobile = safeWidth < 640;
   const isTablet = safeWidth >= 640 && safeWidth < 1024;
 
-  // Usable vertical height inside the 100vh stage (leaving room for header + bottom HUD/scroll hint)
-  const usableHeight = safeHeight - (isMobile ? 230 : 250);
-  const maxCardHeightFromStage = Math.max(150, usableHeight * (isMobile ? 0.56 : 0.62));
+  // Usable vertical height inside the 100dvh stage (leaving room for bottom cue)
+  const usableHeight = safeHeight - (isMobile ? 210 : 230);
+  const maxCardHeightFromStage = Math.max(
+    150,
+    usableHeight * (isMobile ? 0.56 : 0.62)
+  );
   const maxCardWidthFromHeight = maxCardHeightFromStage * (32 / 45);
 
   let cardWidth = isMobile
-    ? Math.min(156, safeWidth * 0.36, maxCardWidthFromHeight)
+    ? Math.min(118, safeWidth * 0.3, maxCardWidthFromHeight)
     : isTablet
-    ? Math.min(198, safeWidth * 0.25, maxCardWidthFromHeight)
-    : Math.min(232, safeWidth * 0.2, maxCardWidthFromHeight);
+    ? Math.min(168, safeWidth * 0.22, maxCardWidthFromHeight)
+    : Math.min(252, safeWidth * 0.165, maxCardWidthFromHeight);
 
   const perspective = isMobile
-    ? Math.round(safeWidth * 2.15)
+    ? Math.round(safeWidth * 1.9)
     : isTablet
-    ? Math.round(safeWidth * 1.45)
-    : Math.round(Math.min(1450, safeWidth * 1.0));
+    ? Math.round(safeWidth * 1.35)
+    : Math.round(safeWidth * 1.05);
 
-  const spacingFactor = isMobile ? 1.14 : 1.24;
-  const maxHalfSpan = safeWidth * (isMobile ? 0.46 : 0.44);
+  const maxHalfSpan = safeWidth * (isMobile ? 0.455 : isTablet ? 0.46 : 0.47);
+  const spacingFactor = isMobile ? 1.12 : 1.18;
 
-  const calcRadius = (cw: number) => {
+  const calcIdealRadius = (cw: number) => {
     if (safeCount === 1) return 0;
     if (safeCount === 2) return cw * 1.1;
     const minCirc = safeCount * cw * spacingFactor;
     const byCount = minCirc / (2 * Math.PI);
-    const minComfortable = isMobile ? cw * 1.38 : cw * 1.55;
+    const minComfortable = isMobile ? cw * 1.45 : cw * 1.55;
     return Math.max(byCount, minComfortable);
   };
 
-  // Scale down gently if many posters or narrow mobile width would exceed horizontal bounds
-  let radius = calcRadius(cardWidth);
+  let radius = 0;
   if (safeCount > 1) {
-    for (let iter = 0; iter < 12; iter++) {
-      const projectedRadius = radius * (perspective / (perspective + radius));
-      const sideMargin = cardWidth * 0.16;
-      if (projectedRadius + sideMargin <= maxHalfSpan || cardWidth <= 92) {
+    // On desktop/wide screens, fit the entire ring comfortably within viewport width;
+    // on narrow screens with many posters, preserve circumferential spacing so cards never slice into thin strips.
+    for (let iter = 0; iter < 8; iter++) {
+      const sideMargin = cardWidth * 0.22;
+      const availableHalfSpan = Math.max(40, maxHalfSpan - sideMargin);
+      const maxAllowedRadius =
+        (availableHalfSpan * perspective) /
+        Math.max(1, perspective - availableHalfSpan);
+      const idealRadius = calcIdealRadius(cardWidth);
+
+      if (idealRadius <= maxAllowedRadius) {
+        radius = idealRadius;
         break;
       }
-      const ratio = Math.max(0.75, (maxHalfSpan - sideMargin) / Math.max(1, projectedRadius));
-      cardWidth = Math.max(92, cardWidth * ratio);
-      radius = calcRadius(cardWidth);
+      if (isMobile || isTablet) {
+        radius = idealRadius;
+        break;
+      }
+      const shrink = Math.max(0.86, Math.sqrt(maxAllowedRadius / idealRadius));
+      const minWidth = 140;
+      if (cardWidth <= minWidth) {
+        radius = idealRadius;
+        break;
+      }
+      cardWidth = Math.max(minWidth, cardWidth * shrink);
+      radius = calcIdealRadius(cardWidth);
     }
   }
 
@@ -108,15 +127,15 @@ export function computeRingCardPose(
   const normalizedDepth = (frontness + 1) / 2; // 0 back, 1 front
 
   const isHighlighted = hoveredIndex === index;
-  const baseScale = 0.86 + 0.14 * normalizedDepth;
+  const baseScale = 0.84 + 0.16 * normalizedDepth;
   const depthScale = isHighlighted ? baseScale * 1.05 : baseScale;
 
-  // Keep back posters subtly visible as ambient silhouette depth without cluttering front artwork
-  const opacity = safeCount <= 2
-    ? 1
-    : isHighlighted
-    ? 1
-    : Number((0.32 + 0.68 * Math.pow(normalizedDepth, 1.35)).toFixed(3));
+  const opacity =
+    safeCount <= 2
+      ? 1
+      : isHighlighted
+      ? 1
+      : Number((0.28 + 0.72 * Math.pow(normalizedDepth, 1.35)).toFixed(3));
 
   const zIndex = Math.round(normalizedDepth * 100) + (isHighlighted ? 40 : 0);
 

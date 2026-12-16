@@ -15,7 +15,7 @@ interface StorefrontPageProps {
   showHero?: boolean;
 }
 
-const PAGE_SIZE = 24;
+const PAGE_SIZE = 36;
 
 export function StorefrontPage({
   searchQuery,

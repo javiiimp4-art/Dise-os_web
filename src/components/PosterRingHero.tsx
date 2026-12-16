@@ -106,6 +106,7 @@ export function PosterRingHero({
       cardEl.style.transform = `rotateY(${pose.relDeg.toFixed(3)}deg) translateZ(${layout.radius + liftZ}px) scale(${pose.depthScale})`;
       cardEl.style.opacity = String(pose.opacity);
       cardEl.style.zIndex = String(pose.zIndex);
+      cardEl.style.pointerEvents = 'auto';
     }
 
     const nextFront = findFrontPosterIndex(count, rot);

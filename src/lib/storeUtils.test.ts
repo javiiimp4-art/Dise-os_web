@@ -8,6 +8,7 @@ import {
   findCartItemIndex,
   getPosterCreatorHandle,
   getPosterSizeOptions,
+  shuffleArray,
   slugify,
   validateShippingAddress,
 } from './storeUtils';
@@ -176,5 +177,18 @@ test('getPosterCreatorHandle returns explicit handle or derives creator correctl
     getPosterCreatorHandle({ image: '/src/assets/images/la-pantera-poster-2027.jpg', tags: [] }),
     '@javii.designs'
   );
+});
+
+test('shuffleArray preserves all items without mutating input', () => {
+  const original = ['a', 'b', 'c', 'd', 'e'];
+  let seed = 0;
+  const detRng = () => {
+    seed = (seed + 0.37) % 1;
+    return seed;
+  };
+  const shuffled = shuffleArray(original, detRng);
+  assert.deepEqual(original, ['a', 'b', 'c', 'd', 'e']);
+  assert.deepEqual([...shuffled].sort(), [...original].sort());
+  assert.notDeepEqual(shuffled, original);
 });
 

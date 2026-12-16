@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   collection,
   doc,
@@ -63,8 +63,23 @@ function loadStoredCart(): CartItem[] {
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const randomRankRef = useRef<Map<string, number>>(new Map());
+  const sortRandomly = useCallback((list: Product[]): Product[] => {
+    const ranks = randomRankRef.current;
+    for (const item of list) {
+      if (!ranks.has(item.id)) {
+        ranks.set(item.id, Math.random());
+      }
+    }
+    return [...list].sort(
+      (a, b) => (ranks.get(a.id) ?? 0) - (ranks.get(b.id) ?? 0)
+    );
+  }, []);
+
   const [artists, setArtists] = useState<Artist[]>(INITIAL_ARTISTS);
-  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
+  const [products, setProducts] = useState<Product[]>(() =>
+    sortRandomly(INITIAL_PRODUCTS)
+  );
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [isSeedPreview, setIsSeedPreview] = useState(false);
 
@@ -141,7 +156,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         if (!alreadySeeded) {
           setArtists(INITIAL_ARTISTS);
-          setProducts(INITIAL_PRODUCTS);
+          setProducts(includeUnavailable ? INITIAL_PRODUCTS : sortRandomly(INITIAL_PRODUCTS));
           setIsSeedPreview(true);
         } else {
           setArtists([]);
@@ -149,13 +164,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           setIsSeedPreview(false);
         }
       } else {
-        // If Firestore was seeded before the new @jaime.stud batch, merge unseeded seed items into storefront view
-        const hasNewJaimeBatch = loadedProducts.some((p) =>
-          p.image.includes('jaime-')
-        );
-        if (!includeUnavailable && !hasNewJaimeBatch) {
-          const existingArtistIds = new Set(loadedArtists.map((a) => a.id));
-          const existingProductIds = new Set(loadedProducts.map((p) => p.id));
+        // Merge any newly added seed artists/products not yet pushed to Firestore
+        const existingArtistIds = new Set(loadedArtists.map((a) => a.id));
+        const existingProductIds = new Set(loadedProducts.map((p) => p.id));
+        const hasMissingSeeds =
+          INITIAL_ARTISTS.some((a) => !existingArtistIds.has(a.id)) ||
+          INITIAL_PRODUCTS.some((p) => !existingProductIds.has(p.id));
+        if (!includeUnavailable && hasMissingSeeds) {
           const mergedArtists = [
             ...loadedArtists,
             ...INITIAL_ARTISTS.filter((a) => !existingArtistIds.has(a.id)),
@@ -168,20 +183,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           const mergedProducts = [
             ...loadedProducts,
             ...INITIAL_PRODUCTS.filter((p) => !existingProductIds.has(p.id)),
-          ].sort((a, b) => {
-            const aa = artistOrder.get(a.artistSlug) ?? Number.MAX_SAFE_INTEGER;
-            const ab = artistOrder.get(b.artistSlug) ?? Number.MAX_SAFE_INTEGER;
-            if (aa !== ab) return aa - ab;
-            const pa = productOrder.get(a.slug) ?? Number.MAX_SAFE_INTEGER;
-            const pb = productOrder.get(b.slug) ?? Number.MAX_SAFE_INTEGER;
-            if (pa !== pb) return pa - pb;
-            return a.name.localeCompare(b.name, 'es');
-          });
+          ];
           setArtists(mergedArtists);
-          setProducts(mergedProducts);
+          setProducts(sortRandomly(mergedProducts));
         } else {
           setArtists(loadedArtists);
-          setProducts(loadedProducts);
+          setProducts(includeUnavailable ? loadedProducts : sortRandomly(loadedProducts));
         }
         setIsSeedPreview(false);
       }
@@ -189,12 +196,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       console.error('Error loading catalog from Firestore:', error);
       // Fallback safely to seed preview if Firestore is temporarily unreachable
       setArtists(INITIAL_ARTISTS);
-      setProducts(INITIAL_PRODUCTS);
+      setProducts(includeUnavailable ? INITIAL_PRODUCTS : sortRandomly(INITIAL_PRODUCTS));
       setIsSeedPreview(true);
     } finally {
       setCatalogLoading(false);
     }
-  }, []);
+  }, [sortRandomly]);
 
   useEffect(() => {
     void refreshCatalog(false);
