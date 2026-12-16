@@ -117,114 +117,84 @@ export function StorefrontPage({
             aria-label="Filtros del catálogo"
             className="mb-12 sm:mb-16 space-y-4"
           >
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-3 min-w-0">
-                <div ref={menuRef} className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setFilterMenuOpen((v) => !v)}
-                    aria-expanded={filterMenuOpen}
-                    aria-haspopup="listbox"
-                    data-testid="artist-filter-trigger"
-                    className="h-10 px-4 rounded-xl inline-flex items-center gap-2.5 text-sm font-medium border border-white/12 bg-black/35 backdrop-blur-sm text-white/90 hover:border-white/35 transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <SlidersHorizontal
-                      className="w-4 h-4 text-white/60"
-                      strokeWidth={1.75}
-                    />
-                    <span>
-                      Filtrar por artista
-                      {activeArtist ? `: ${activeArtist.name}` : ''}
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-white/60 transition-transform duration-150 ${
-                        filterMenuOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  {filterMenuOpen && (
-                    <div
-                      role="listbox"
-                      aria-label="Seleccionar artista"
-                      className="absolute left-0 mt-2 w-64 rounded-2xl bg-[#111114] border border-white/12 shadow-2xl z-30 p-1.5 space-y-0.5"
-                    >
-                      <button
-                        type="button"
-                        role="option"
-                        aria-selected={activeArtistSlug === 'todos'}
-                        onClick={() => selectArtist('todos')}
-                        className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition-colors flex items-center justify-between ${
-                          activeArtistSlug === 'todos'
-                            ? 'bg-white text-[#0A0A0A] font-medium'
-                            : 'text-white/85 hover:bg-white/10'
-                        }`}
-                      >
-                        <span>Todos</span>
-                        <span className="font-num text-xs opacity-70">
-                          {products.filter((p) => p.available).length}
-                        </span>
-                      </button>
-
-                      {artists.map((artist) => {
-                        const count = products.filter(
-                          (p) => p.available && p.artistSlug === artist.slug
-                        ).length;
-                        const isSelected = activeArtistSlug === artist.slug;
-                        return (
-                          <button
-                            key={artist.id}
-                            type="button"
-                            role="option"
-                            aria-selected={isSelected}
-                            onClick={() => selectArtist(artist.slug)}
-                            className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition-colors flex items-center justify-between ${
-                              isSelected
-                                ? 'bg-white text-[#0A0A0A] font-medium'
-                                : 'text-white/85 hover:bg-white/10'
-                            }`}
-                          >
-                            <span className="truncate">{artist.name}</span>
-                            <span className="font-num text-xs opacity-70">
-                              {count}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                <div className="hidden lg:flex flex-wrap items-center gap-1 rounded-xl border border-white/10 p-1 bg-black/35 backdrop-blur-sm">
-                  <button
-                    type="button"
-                    onClick={() => selectArtist('todos')}
-                    className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                      activeArtistSlug === 'todos'
-                        ? 'bg-white text-[#0A0A0A]'
-                        : 'text-white/60 hover:text-white'
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div ref={menuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setFilterMenuOpen((v) => !v)}
+                  aria-expanded={filterMenuOpen}
+                  aria-haspopup="listbox"
+                  data-testid="artist-filter-trigger"
+                  className="h-10 px-4 rounded-xl inline-flex items-center gap-2.5 text-sm font-medium border border-white/12 bg-black/35 backdrop-blur-sm text-white/90 hover:border-white/35 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <SlidersHorizontal
+                    className="w-4 h-4 text-white/60"
+                    strokeWidth={1.75}
+                  />
+                  <span>
+                    Filtrar por artista
+                    {activeArtist ? `: ${activeArtist.name}` : ''}
+                  </span>
+                  <ChevronDown
+                    className={`w-4 h-4 text-white/60 transition-transform duration-150 ${
+                      filterMenuOpen ? 'rotate-180' : ''
                     }`}
+                  />
+                </button>
+
+                {filterMenuOpen && (
+                  <div
+                    role="listbox"
+                    aria-label="Seleccionar artista"
+                    className="absolute left-0 mt-2 w-64 max-h-80 overflow-y-auto rounded-2xl bg-[#111114] border border-white/12 shadow-2xl z-30 p-1.5 space-y-0.5"
                   >
-                    Todos
-                  </button>
-                  {artists.map((artist) => (
                     <button
-                      key={artist.id}
                       type="button"
-                      onClick={() => selectArtist(artist.slug)}
-                      className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
-                        activeArtistSlug === artist.slug
-                          ? 'bg-white text-[#0A0A0A]'
-                          : 'text-white/60 hover:text-white'
+                      role="option"
+                      aria-selected={activeArtistSlug === 'todos'}
+                      onClick={() => selectArtist('todos')}
+                      className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition-colors flex items-center justify-between ${
+                        activeArtistSlug === 'todos'
+                          ? 'bg-white text-[#0A0A0A] font-medium'
+                          : 'text-white/85 hover:bg-white/10'
                       }`}
                     >
-                      {artist.name}
+                      <span>Todos</span>
+                      <span className="font-num text-xs opacity-70">
+                        {products.filter((p) => p.available).length}
+                      </span>
                     </button>
-                  ))}
-                </div>
+
+                    {artists.map((artist) => {
+                      const count = products.filter(
+                        (p) => p.available && p.artistSlug === artist.slug
+                      ).length;
+                      const isSelected = activeArtistSlug === artist.slug;
+                      return (
+                        <button
+                          key={artist.id}
+                          type="button"
+                          role="option"
+                          aria-selected={isSelected}
+                          onClick={() => selectArtist(artist.slug)}
+                          className={`w-full text-left px-3.5 py-2.5 rounded-xl text-sm transition-colors flex items-center justify-between ${
+                            isSelected
+                              ? 'bg-white text-[#0A0A0A] font-medium'
+                              : 'text-white/85 hover:bg-white/10'
+                          }`}
+                        >
+                          <span className="truncate">{artist.name}</span>
+                          <span className="font-num text-xs opacity-70">
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
-              <div className="flex items-center gap-3 w-full lg:w-auto">
+              <div className="flex items-center gap-3 w-full sm:w-auto">
                 <div className="relative flex-1 lg:w-64">
                   <label htmlFor="catalog-inline-search" className="sr-only">
                     Buscar en el catálogo
