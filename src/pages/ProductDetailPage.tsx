@@ -5,7 +5,7 @@ import { PosterCard } from '../components/PosterCard';
 import { SRA3PosterFrame } from '../components/SRA3PosterFrame';
 import { useStore } from '../context/StoreContext';
 import { usePageMeta } from '../lib/seo';
-import { formatEuro, getPosterSizeOptions } from '../lib/storeUtils';
+import { formatEuro, STANDARD_POSTER_SIZE } from '../lib/storeUtils';
 
 export function ProductDetailPage() {
   const { productSlug, artistSlug } = useParams<{
@@ -13,7 +13,6 @@ export function ProductDetailPage() {
     artistSlug?: string;
   }>();
   const { products, catalogLoading, addToCart, cart } = useStore();
-  const [selectedSizeId, setSelectedSizeId] = useState('sra3');
   const [quantity, setQuantity] = useState(1);
 
   const product = useMemo(() => {
@@ -26,13 +25,7 @@ export function ProductDetailPage() {
     );
   }, [products, productSlug, artistSlug]);
 
-  const sizeOptions = useMemo(
-    () => (product ? getPosterSizeOptions(product.price, product.size) : []),
-    [product]
-  );
-
   useEffect(() => {
-    setSelectedSizeId('sra3');
     setQuantity(1);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [productSlug]);
@@ -41,9 +34,9 @@ export function ProductDetailPage() {
     title: product
       ? `${product.name} — ${product.artistName} | @javii.designs`
       : 'Póster no encontrado | @javii.designs',
-    description:
-      product?.description ||
-      'Póster artístico en formato SRA3 impreso en papel de archivo.',
+    description: product
+      ? `${product.name} — Colección ${product.artistName} (${STANDARD_POSTER_SIZE}).`
+      : 'Póster artístico de diseño gráfico en formato 32 × 45 cm.',
   });
 
   if (catalogLoading && !product) {
@@ -83,8 +76,6 @@ export function ProductDetailPage() {
     );
   }
 
-  const selectedOption =
-    sizeOptions.find((opt) => opt.id === selectedSizeId) || sizeOptions[0];
   const inCartQty = cart
     .filter((item) => item.productId === product.id)
     .reduce((sum, item) => sum + item.quantity, 0);
@@ -134,10 +125,6 @@ export function ProductDetailPage() {
               interactiveTilt={false}
               priority
             />
-            <p className="mt-4 text-xs text-white/55 flex items-center justify-between">
-              <span>Estucado mate de archivo · 300 g/m²</span>
-              <span className="font-num">Sin recorte</span>
-            </p>
           </div>
         </div>
 
@@ -156,14 +143,9 @@ export function ProductDetailPage() {
             <p className="text-sm font-medium text-white/60">
               By @javii.designs
             </p>
-            {product.description && (
-              <p className="pt-2 text-sm text-white/75 leading-relaxed">
-                {product.description}
-              </p>
-            )}
             <div className="pt-3 flex items-baseline justify-between gap-4">
               <span className="font-num text-2xl font-semibold text-white">
-                {formatEuro(selectedOption.price * quantity)}
+                {formatEuro(product.price * quantity)}
               </span>
               <span className="text-xs font-medium">
                 {isSoldOut ? (
@@ -175,48 +157,11 @@ export function ProductDetailPage() {
             </div>
           </div>
 
-          {/* Dynamic Size Selector */}
-          <div className="space-y-2.5 border-b border-white/10 pb-6">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-white/70 font-medium">Tamaño de lámina</span>
-              <span className="font-num text-white/55">{selectedOption.sizeValue}</span>
-            </div>
-            <div className="grid grid-cols-3 gap-2.5">
-              {sizeOptions.map((option) => {
-                const isSelected = option.id === selectedOption.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => setSelectedSizeId(option.id)}
-                    aria-pressed={isSelected}
-                    className={`rounded-xl border px-3 py-2.5 text-left transition-colors ${
-                      isSelected
-                        ? 'border-white bg-white text-[#0A0A0A]'
-                        : 'border-white/15 bg-white/[0.03] text-white hover:border-white/40'
-                    }`}
-                  >
-                    <span className="block text-xs font-semibold whitespace-nowrap">
-                      {option.label}
-                    </span>
-                    <span
-                      className={`block font-num text-[11px] mt-0.5 whitespace-nowrap ${
-                        isSelected ? 'text-[#0A0A0A]/75' : 'text-white/60'
-                      }`}
-                    >
-                      {option.dimensions} · {formatEuro(option.price)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
           {/* Specifications */}
           <dl className="grid grid-cols-2 gap-y-3 text-sm border-b border-white/10 pb-6">
-            <dt className="text-white/55">Tamaño</dt>
+            <dt className="text-white/55">Tamaño único</dt>
             <dd className="font-num text-xs sm:text-sm text-white text-right">
-              {selectedOption.sizeValue}
+              {STANDARD_POSTER_SIZE}
             </dd>
             <dt className="text-white/55">Categoría</dt>
             <dd className="text-white text-right">
@@ -265,8 +210,8 @@ export function ProductDetailPage() {
                 disabled={isSoldOut || maxSelectable <= 0}
                 onClick={() =>
                   addToCart(product, quantity, {
-                    size: selectedOption.sizeValue,
-                    price: selectedOption.price,
+                    size: STANDARD_POSTER_SIZE,
+                    price: product.price,
                   })
                 }
                 className="flex-1 h-12 px-6 rounded-xl text-sm font-semibold bg-white text-[#0A0A0A] hover:bg-white/90 disabled:bg-white/15 disabled:text-white/40 disabled:cursor-not-allowed transition-colors"
@@ -275,7 +220,7 @@ export function ProductDetailPage() {
                   ? 'Agotado'
                   : maxSelectable <= 0
                   ? 'Máximo en cesta alcanzado'
-                  : `Añadir al carrito · ${formatEuro(selectedOption.price * quantity)}`}
+                  : `Añadir al carrito · ${formatEuro(product.price * quantity)}`}
               </button>
             </div>
             {inCartQty > 0 && (

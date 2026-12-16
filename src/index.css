@@ -40,3 +40,77 @@
     opacity: 0 !important;
   }
 }
+
+/* Smooth 1-second page opening choreography */
+@keyframes heroVeilReveal {
+  0% {
+    opacity: 1;
+    visibility: visible;
+  }
+  99% {
+    opacity: 0;
+    visibility: visible;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes heroGlowReveal {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes heroStageReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes heroCueReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.hero-veil-enter {
+  animation: heroVeilReveal 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-glow-enter {
+  animation: heroGlowReveal 1s ease-out both;
+}
+
+.hero-stage-enter {
+  animation: heroStageReveal 1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-cue-enter {
+  animation: heroCueReveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-veil-enter {
+    display: none;
+  }
+  .hero-glow-enter,
+  .hero-stage-enter,
+  .hero-cue-enter {
+    animation: none;
+  }
+}

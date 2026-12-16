@@ -70,6 +70,7 @@ export function AdminPage() {
     stripeConfigured: boolean;
     webhookConfigured: boolean;
     blobConfigured: boolean;
+    emailConfigured?: boolean;
   } | null>(null);
 
   // Product Form State
@@ -78,9 +79,9 @@ export function AdminPage() {
   const [pSlug, setPSlug] = useState('');
   const [pArtistId, setPArtistId] = useState('');
   const [pCategory, setPCategory] = useState('Diseño Gráfico');
-  const [pTags, setPTags] = useState('sra3, edición limitada');
+  const [pTags, setPTags] = useState('edición limitada');
   const [pPrice, setPPrice] = useState('10');
-  const [pSize, setPSize] = useState('SRA3 (32 × 45 cm)');
+  const [pSize, setPSize] = useState('32 × 45 cm');
   const [pStock, setPStock] = useState('15');
   const [pImage, setPImage] = useState('');
   const [pDescription, setPDescription] = useState('');
@@ -167,9 +168,9 @@ export function AdminPage() {
     setPSlug('');
     setPArtistId(artists[0]?.id || '');
     setPCategory('Diseño Gráfico');
-    setPTags('sra3');
+    setPTags('edición limitada');
     setPPrice('10');
-    setPSize('SRA3 (32 × 45 cm)');
+    setPSize('32 × 45 cm');
     setPStock('15');
     setPImage('');
     setPDescription('');
@@ -268,7 +269,7 @@ export function AdminPage() {
           description: pDescription.trim(),
           price: Number.isFinite(price) && price >= 0 ? price : 0,
           image: pImage.trim(),
-          size: pSize.trim() || 'SRA3 (32 × 45 cm)',
+          size: pSize.trim() || '32 × 45 cm',
           stock,
           available: pAvailable,
           updatedAt: serverTimestamp(),
@@ -286,7 +287,7 @@ export function AdminPage() {
           description: pDescription.trim(),
           price: Number.isFinite(price) && price >= 0 ? price : 0,
           image: pImage.trim(),
-          size: pSize.trim() || 'SRA3 (32 × 45 cm)',
+          size: pSize.trim() || '32 × 45 cm',
           stock,
           available: pAvailable,
           createdAt: serverTimestamp(),
@@ -492,7 +493,7 @@ export function AdminPage() {
             Administración
           </h1>
           <p className="text-sm text-white/60 mt-1">
-            Gestiona pósters SRA3, artistas dinámicos, inventario y pedidos.
+            Gestiona pósters 32 × 45 cm, artistas dinámicos, inventario y pedidos.
           </p>
         </div>
 
@@ -504,6 +505,13 @@ export function AdminPage() {
             <span aria-hidden="true">·</span>
             <span>
               Almacenamiento: <strong className="text-white">{envStatus.blobConfigured ? 'Vercel Blob' : 'Local (/uploads)'}</strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Email pedidos:{' '}
+              <strong className="text-white">
+                {envStatus.emailConfigured ? 'Activo' : 'Pendiente de SMTP o Resend'}
+              </strong>
             </span>
           </div>
         )}

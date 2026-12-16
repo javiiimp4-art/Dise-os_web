@@ -156,6 +156,39 @@ export function CheckoutPage() {
       }
 
       const token = await getIdToken();
+
+      // Send order notification email (best-effort, non-blocking)
+      try {
+        await fetch('/api/orders/notify', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            orderId: orderRef.id,
+            orderNumber,
+            customerName: cleanAddress.fullName,
+            customerEmail: user.email || '',
+            shippingAddress: cleanAddress,
+            items: cart.map((item) => ({
+              productId: item.productId,
+              name: item.name,
+              artistName: item.artistName,
+              size: item.size,
+              price: item.price,
+              quantity: item.quantity,
+            })),
+            subtotal: cartTotals.subtotal,
+            shippingCost: cartTotals.shippingCost,
+            total: cartTotals.total,
+            paymentStatus: 'Pendiente',
+          }),
+        });
+      } catch {
+        // Notification errors must not block order creation or Stripe checkout
+      }
+
       const response = await fetch('/api/checkout/create-session', {
         method: 'POST',
         headers: {

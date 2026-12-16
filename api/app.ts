@@ -8,6 +8,11 @@ import { put } from '@vercel/blob';
 import { getApp, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
 import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' };
+import {
+  isEmailConfigured,
+  sendOrderNotificationEmail,
+  type OrderNotificationPayload,
+} from './email.js';
 
 const adminApp = getApps().length
   ? getApp()
@@ -111,6 +116,7 @@ const verifiedSessions = new Map<
   string,
   { paymentStatus: string; orderId: string; amountTotal: number; verifiedAt: string }
 >();
+const orderPayloadCache = new Map<string, OrderNotificationPayload>();
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -157,6 +163,13 @@ export function createApp() {
             amountTotal: session.amount_total ?? 0,
             verifiedAt: new Date().toISOString(),
           });
+          const cachedOrder = orderPayloadCache.get(orderId);
+          if (cachedOrder) {
+            void sendOrderNotificationEmail({
+              ...cachedOrder,
+              paymentStatus: 'Pagado',
+            }).catch((err) => console.error('Order confirmation email failed:', err));
+          }
         }
         res.json({ received: true });
       } catch (err) {
@@ -187,7 +200,113 @@ export function createApp() {
       stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
       webhookConfigured: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
       blobConfigured: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
+      emailConfigured: isEmailConfigured(),
     });
+  });
+
+  // Notify merchant email on new order placement
+  app.post('/api/orders/notify', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
+    const body = req.body as Partial<OrderNotificationPayload> | undefined;
+    const orderId = typeof body?.orderId === 'string' ? body.orderId.trim() : '';
+    const orderNumber = typeof body?.orderNumber === 'string' ? body.orderNumber.trim() : '';
+    const itemsRaw = Array.isArray(body?.items) ? body.items : [];
+    const addr = body?.shippingAddress;
+
+    if (
+      !orderId ||
+      !/^[a-zA-Z0-9_-]{1,128}$/.test(orderId) ||
+      !orderNumber ||
+      orderNumber.length > 64 ||
+      !addr ||
+      typeof addr.fullName !== 'string' ||
+      typeof addr.line1 !== 'string' ||
+      typeof addr.city !== 'string' ||
+      typeof addr.postalCode !== 'string' ||
+      typeof addr.country !== 'string' ||
+      itemsRaw.length === 0 ||
+      itemsRaw.length > 50
+    ) {
+      res.status(400).json({ error: 'INVALID_ORDER_PAYLOAD', message: 'Datos de pedido inválidos.' });
+      return;
+    }
+
+    const items = [];
+    for (const item of itemsRaw) {
+      if (
+        !item ||
+        typeof item.productId !== 'string' ||
+        typeof item.name !== 'string' ||
+        typeof item.price !== 'number' ||
+        !Number.isFinite(item.price) ||
+        item.price < 0 ||
+        typeof item.quantity !== 'number' ||
+        !Number.isInteger(item.quantity) ||
+        item.quantity < 1 ||
+        item.quantity > 50
+      ) {
+        res.status(400).json({ error: 'INVALID_ORDER_ITEM', message: 'Artículo inválido.' });
+        return;
+      }
+      items.push({
+        productId: item.productId.slice(0, 128),
+        name: item.name.slice(0, 160),
+        artistName: typeof item.artistName === 'string' ? item.artistName.slice(0, 100) : '',
+        size: typeof item.size === 'string' && item.size.trim() ? item.size.trim().slice(0, 40) : '32 × 45 cm',
+        price: item.price,
+        quantity: item.quantity,
+      });
+    }
+
+    const subtotal =
+      typeof body?.subtotal === 'number' && Number.isFinite(body.subtotal) && body.subtotal >= 0
+        ? body.subtotal
+        : items.reduce((sum, i) => sum + i.price * i.quantity, 0);
+    const shippingCost =
+      typeof body?.shippingCost === 'number' && Number.isFinite(body.shippingCost) && body.shippingCost >= 0
+        ? Math.min(body.shippingCost, 500)
+        : 0;
+    const total =
+      typeof body?.total === 'number' && Number.isFinite(body.total) && body.total >= 0
+        ? body.total
+        : subtotal + shippingCost;
+
+    const payload: OrderNotificationPayload = {
+      orderId,
+      orderNumber,
+      customerName: (
+        typeof body?.customerName === 'string' && body.customerName.trim()
+          ? body.customerName.trim()
+          : addr.fullName.trim()
+      ).slice(0, 140),
+      customerEmail: (req.authUser?.email || '').slice(0, 160),
+      shippingAddress: {
+        fullName: addr.fullName.trim().slice(0, 140),
+        line1: addr.line1.trim().slice(0, 220),
+        city: addr.city.trim().slice(0, 100),
+        postalCode: addr.postalCode.trim().slice(0, 30),
+        country: addr.country.trim().slice(0, 80),
+        phone: typeof addr.phone === 'string' ? addr.phone.trim().slice(0, 40) : '',
+      },
+      items,
+      subtotal,
+      shippingCost,
+      total,
+      paymentStatus: body?.paymentStatus === 'Pagado' ? 'Pagado' : 'Pendiente',
+    };
+
+    orderPayloadCache.set(orderId, payload);
+
+    try {
+      const result = await sendOrderNotificationEmail(payload);
+      res.json(result);
+    } catch (err) {
+      console.error('Order notification email error:', err);
+      res.status(502).json({
+        sent: false,
+        configured: isEmailConfigured(),
+        message: 'No se pudo enviar el correo de notificación.',
+      });
+    }
   });
 
   // Protected image upload endpoint (Vercel Blob in prod, safe local /uploads fallback in dev)
@@ -302,7 +421,7 @@ export function createApp() {
           unit_amount: Math.round(item.price * 100),
           product_data: {
             name: item.name.slice(0, 120),
-            description: `Póster ${String(item.size || 'SRA3 (32 × 45 cm)').slice(0, 60)}`,
+            description: `Póster ${String(item.size || '32 × 45 cm').slice(0, 60)}`,
           },
         },
       });
@@ -364,12 +483,23 @@ export function createApp() {
         return;
       }
       const cached = verifiedSessions.get(session.id);
+      const effectivePaymentStatus = cached?.paymentStatus || session.payment_status;
+      const orderId = session.metadata?.orderId || '';
+      if (effectivePaymentStatus === 'paid' && orderId) {
+        const cachedOrder = orderPayloadCache.get(orderId);
+        if (cachedOrder) {
+          void sendOrderNotificationEmail({
+            ...cachedOrder,
+            paymentStatus: 'Pagado',
+          }).catch((err) => console.error('Order confirmation email failed:', err));
+        }
+      }
       res.json({
         sessionId: session.id,
         status: session.status,
-        paymentStatus: cached?.paymentStatus || session.payment_status,
+        paymentStatus: effectivePaymentStatus,
         amountTotal: (session.amount_total ?? 0) / 100,
-        orderId: session.metadata?.orderId || '',
+        orderId,
         orderNumber: session.metadata?.orderNumber || '',
       });
     } catch (err) {

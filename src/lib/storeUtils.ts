@@ -213,6 +213,8 @@ export function generateOrderNumber(): string {
   return `SRA3-${y}${m}${d}-${rand}`;
 }
 
+export const STANDARD_POSTER_SIZE = '32 × 45 cm';
+
 export interface PosterSizeOption {
   id: string;
   label: string;
@@ -223,30 +225,16 @@ export interface PosterSizeOption {
 
 export function getPosterSizeOptions(
   basePrice: number,
-  baseSize = 'SRA3 (32 × 45 cm)'
+  _baseSize = STANDARD_POSTER_SIZE
 ): PosterSizeOption[] {
   const safeBase = Number.isFinite(basePrice) && basePrice >= 0 ? basePrice : 10;
   return [
     {
-      id: 'sra3',
-      label: 'SRA3',
-      dimensions: '32 × 45 cm',
-      sizeValue: baseSize || 'SRA3 (32 × 45 cm)',
+      id: 'standard',
+      label: STANDARD_POSTER_SIZE,
+      dimensions: STANDARD_POSTER_SIZE,
+      sizeValue: STANDARD_POSTER_SIZE,
       price: Number(safeBase.toFixed(2)),
-    },
-    {
-      id: 'medium',
-      label: '50 × 70',
-      dimensions: '50 × 70 cm',
-      sizeValue: '50 × 70 cm',
-      price: Number((safeBase + 8).toFixed(2)),
-    },
-    {
-      id: 'large',
-      label: '70 × 100',
-      dimensions: '70 × 100 cm',
-      sizeValue: '70 × 100 cm',
-      price: Number((safeBase + 18).toFixed(2)),
     },
   ];
 }

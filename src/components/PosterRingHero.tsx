@@ -56,23 +56,13 @@ export function PosterRingHero({
   const [, setFrontIndex] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [isHeroVisible, setIsHeroVisible] = useState(true);
-  const [entered, setEntered] = useState(false);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => {
-      setReducedMotion(mq.matches);
-      if (mq.matches) setEntered(true);
-    };
+    const sync = () => setReducedMotion(mq.matches);
     sync();
     mq.addEventListener('change', sync);
-    const raf1 = requestAnimationFrame(() => {
-      requestAnimationFrame(() => setEntered(true));
-    });
-    return () => {
-      mq.removeEventListener('change', sync);
-      cancelAnimationFrame(raf1);
-    };
+    return () => mq.removeEventListener('change', sync);
   }, []);
 
   useEffect(() => {
@@ -234,9 +224,7 @@ export function PosterRingHero({
       {/* Subtle overhead ambient glow on #050505 */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 transition-opacity duration-1000 ease-out ${
-          entered ? 'opacity-100' : 'opacity-0'
-        }`}
+        className="pointer-events-none absolute inset-0 hero-glow-enter"
         style={{
           background:
             'radial-gradient(ellipse 62% 50% at 50% 48%, rgba(255, 255, 255, 0.065) 0%, rgba(5, 5, 5, 0) 74%)',
@@ -247,84 +235,82 @@ export function PosterRingHero({
       <div className="h-6 shrink-0" />
 
       {/* 3D Orbital Stage — Clean frameless & watermark-free posters */}
-      <div
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={finishDrag}
-        onPointerCancel={finishDrag}
-        style={{
-          perspective: `${layout.perspective}px`,
-          touchAction: 'pan-y',
-        }}
-        className={`relative flex-1 flex items-center justify-center cursor-grab active:cursor-grabbing z-10 transition-[opacity,transform] duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          entered
-            ? 'opacity-100 translate-y-0 scale-100'
-            : 'opacity-0 translate-y-4 scale-[0.95]'
-        }`}
-      >
-        {ringProducts.length > 0 && (
-          <div
-            style={{
-              width: `${layout.cardWidth}px`,
-              height: `${layout.cardHeight}px`,
-              transformStyle: 'preserve-3d',
-              transform: `translateZ(${-layout.radius}px)`,
-            }}
-            className="relative"
-          >
-            {ringProducts.map((product, index) => {
-              const isHighlighted = hoveredIndex === index;
+      <div className="hero-stage-enter relative flex-1 flex items-center justify-center z-10">
+        <div
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          style={{
+            perspective: `${layout.perspective}px`,
+            touchAction: 'pan-y',
+          }}
+          className="w-full h-full flex items-center justify-center cursor-grab active:cursor-grabbing"
+        >
+          {ringProducts.length > 0 && (
+            <div
+              style={{
+                width: `${layout.cardWidth}px`,
+                height: `${layout.cardHeight}px`,
+                transformStyle: 'preserve-3d',
+                transform: `translateZ(${-layout.radius}px)`,
+              }}
+              className="relative"
+            >
+              {ringProducts.map((product, index) => {
+                const isHighlighted = hoveredIndex === index;
 
-              return (
-                <div
-                  key={product.id}
-                  ref={(el) => {
-                    cardRefs.current[index] = el;
-                  }}
-                  onPointerEnter={() => {
-                    hoveredIndexRef.current = index;
-                    setHoveredIndex(index);
-                    applyPoses();
-                  }}
-                  onPointerLeave={() => {
-                    hoveredIndexRef.current = null;
-                    setHoveredIndex((prev) => (prev === index ? null : prev));
-                    applyPoses();
-                  }}
-                  style={{
-                    transformStyle: 'preserve-3d',
-                    willChange: isHeroVisible ? 'transform, opacity' : 'auto',
-                    transition: dragStateRef.current.active
-                      ? 'none'
-                      : 'filter 180ms ease',
-                  }}
-                  className="absolute inset-0"
-                >
-                  <button
-                    type="button"
-                    aria-label={`${product.name} — ${product.artistName}. Abrir detalles`}
-                    onClick={() => {
-                      if (suppressNextClickRef.current) return;
-                      onSelectProduct(product);
+                return (
+                  <div
+                    key={product.id}
+                    ref={(el) => {
+                      cardRefs.current[index] = el;
                     }}
-                    className={`w-full h-full block p-0 border-0 bg-transparent cursor-pointer transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${
-                      isHighlighted ? 'brightness-105' : ''
-                    }`}
+                    onPointerEnter={() => {
+                      hoveredIndexRef.current = index;
+                      setHoveredIndex(index);
+                      applyPoses();
+                    }}
+                    onPointerLeave={() => {
+                      hoveredIndexRef.current = null;
+                      setHoveredIndex((prev) => (prev === index ? null : prev));
+                      applyPoses();
+                    }}
+                    style={{
+                      transformStyle: 'preserve-3d',
+                      willChange: isHeroVisible ? 'transform, opacity' : 'auto',
+                      transition: dragStateRef.current.active
+                        ? 'none'
+                        : 'filter 180ms ease',
+                    }}
+                    className="absolute inset-0"
                   >
-                    <SRA3PosterFrame
-                      src={product.image}
-                      alt={`${product.name} — ${product.artistName}`}
-                      interactiveTilt={false}
-                      variant="frameless"
-                      showWatermark={false}
-                      priority
-                    />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                    <button
+                      type="button"
+                      aria-label={`${product.name} — ${product.artistName}. Abrir detalles`}
+                      onClick={() => {
+                        if (suppressNextClickRef.current) return;
+                        onSelectProduct(product);
+                      }}
+                      className={`w-full h-full block p-0 border-0 bg-transparent cursor-pointer transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white ${
+                        isHighlighted ? 'brightness-105' : ''
+                      }`}
+                    >
+                      <SRA3PosterFrame
+                        src={product.image}
+                        alt={`${product.name} — ${product.artistName}`}
+                        interactiveTilt={false}
+                        variant="frameless"
+                        showWatermark={false}
+                        priority
+                      />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Seamless atmospheric fade into #050505 before the granite wall fades in below */}
@@ -338,11 +324,7 @@ export function PosterRingHero({
       />
 
       {/* Minimal scroll cue centered inside the bottom gradient */}
-      <div
-        className={`relative z-30 pb-6 flex justify-center transition-[opacity,transform] duration-700 delay-300 ease-out ${
-          entered ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'
-        }`}
-      >
+      <div className="hero-cue-enter relative z-30 pb-6 flex justify-center">
         <button
           type="button"
           onClick={onScrollToCatalog}
@@ -356,6 +338,12 @@ export function PosterRingHero({
           />
         </button>
       </div>
+
+      {/* Initial 1-second dark opening veil so the scene unfolds smoothly */}
+      <div
+        aria-hidden="true"
+        className="hero-veil-enter pointer-events-none absolute inset-0 z-30 bg-[#050505]"
+      />
     </section>
   );
 }

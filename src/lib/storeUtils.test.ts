@@ -140,25 +140,21 @@ test('validateShippingAddress rejects incomplete shipping payloads', () => {
   );
 });
 
-test('getPosterSizeOptions builds dynamic prices anchored on base price', () => {
-  const options = getPosterSizeOptions(10, 'SRA3 (32 × 45 cm)');
-  assert.equal(options.length, 3);
-  assert.equal(options[0].sizeValue, 'SRA3 (32 × 45 cm)');
+test('getPosterSizeOptions returns the single 32 × 45 cm format at base price', () => {
+  const options = getPosterSizeOptions(10);
+  assert.equal(options.length, 1);
+  assert.equal(options[0].sizeValue, '32 × 45 cm');
   assert.equal(options[0].price, 10);
-  assert.equal(options[1].sizeValue, '50 × 70 cm');
-  assert.equal(options[1].price, 18);
-  assert.equal(options[2].sizeValue, '70 × 100 cm');
-  assert.equal(options[2].price, 28);
 });
 
 test('findCartItemIndex distinguishes items by productId and size', () => {
   const items = [
-    { productId: 'p1', size: 'SRA3 (32 × 45 cm)' },
-    { productId: 'p1', size: '50 × 70 cm' },
+    { productId: 'p1', size: '32 × 45 cm' },
+    { productId: 'p2', size: '32 × 45 cm' },
   ];
-  assert.equal(findCartItemIndex(items, 'p1', 'SRA3 (32 × 45 cm)'), 0);
-  assert.equal(findCartItemIndex(items, 'p1', '50 × 70 cm'), 1);
-  assert.equal(findCartItemIndex(items, 'p1', '70 × 100 cm'), -1);
+  assert.equal(findCartItemIndex(items, 'p1', '32 × 45 cm'), 0);
+  assert.equal(findCartItemIndex(items, 'p2', '32 × 45 cm'), 1);
+  assert.equal(findCartItemIndex(items, 'p1', '50 × 70 cm'), -1);
   assert.equal(findCartItemIndex(items, 'p1'), 0);
 });
 
