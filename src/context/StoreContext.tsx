@@ -130,11 +130,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             limit(200)
           );
       const productsSnap = await getDocs(productsQuery);
+      const seedById = new Map(INITIAL_PRODUCTS.map((p) => [p.id, p]));
       const loadedProducts: Product[] = productsSnap.docs
-        .map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<Product, 'id'>),
-        }))
+        .map((d) => {
+          const raw = {
+            id: d.id,
+            ...(d.data() as Omit<Product, 'id'>),
+          };
+          const seed = seedById.get(raw.id);
+          if (seed) {
+            const isBrokenPostimgPage =
+              /^https?:\/\/(www\.)?postimg\.cc\//i.test(raw.image || '') ||
+              !raw.image?.trim();
+            return {
+              ...raw,
+              image: isBrokenPostimgPage ? seed.image : raw.image,
+              name: raw.name.replace(/\bLUV\b/g, 'LVF'),
+              slug: raw.slug.replace(/\bluv\b/g, 'lvf'),
+            };
+          }
+          return raw;
+        })
         .sort((a, b) => {
           const aa = artistOrder.get(a.artistSlug) ?? Number.MAX_SAFE_INTEGER;
           const ab = artistOrder.get(b.artistSlug) ?? Number.MAX_SAFE_INTEGER;
@@ -170,7 +186,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         const hasMissingSeeds =
           INITIAL_ARTISTS.some((a) => !existingArtistIds.has(a.id)) ||
           INITIAL_PRODUCTS.some((p) => !existingProductIds.has(p.id));
-        if (!includeUnavailable && hasMissingSeeds) {
+        if (hasMissingSeeds) {
           const mergedArtists = [
             ...loadedArtists,
             ...INITIAL_ARTISTS.filter((a) => !existingArtistIds.has(a.id)),
@@ -185,7 +201,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             ...INITIAL_PRODUCTS.filter((p) => !existingProductIds.has(p.id)),
           ];
           setArtists(mergedArtists);
-          setProducts(sortRandomly(mergedProducts));
+          setProducts(includeUnavailable ? mergedProducts : sortRandomly(mergedProducts));
         } else {
           setArtists(loadedArtists);
           setProducts(includeUnavailable ? loadedProducts : sortRandomly(loadedProducts));

@@ -121,125 +121,137 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
           : 'opacity-100 translate-y-0 pointer-events-auto visible'
       }`}
     >
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 h-16 flex items-center justify-between gap-4 sm:gap-8">
-        {/* Zone 1: Brand wordmark + mobile menu trigger */}
-        <div className="flex items-center gap-3 shrink-0">
+      <div className="max-w-[1280px] mx-auto px-3 sm:px-6 lg:px-10 h-16 grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
+        {/* Zone 1 (Left): Mobile menu trigger + Desktop primary navigation */}
+        <div className="flex items-center justify-start min-w-0">
           <button
             type="button"
             onClick={() => setMobileMenuOpen((v) => !v)}
             aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
             aria-expanded={mobileMenuOpen}
-            className="md:hidden w-11 h-11 -ml-2 rounded-xl flex items-center justify-center text-white hover:bg-white/10 transition-colors"
+            className="md:hidden w-10 h-10 -ml-1 rounded-xl flex items-center justify-center text-white hover:bg-white/10 transition-colors shrink-0"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
 
+          <nav
+            aria-label="Navegación principal"
+            className="hidden md:flex items-center gap-4 lg:gap-6 min-w-0"
+          >
+            <Link to="/" className={navLinkClass(location.pathname === '/')}>
+              Inicio
+            </Link>
+            <Link
+              to="/posters"
+              className={navLinkClass(
+                location.pathname === '/posters' && !location.pathname.includes('/posters/')
+              )}
+            >
+              Tienda
+            </Link>
+            <Link
+              to="/artistas"
+              className={navLinkClass(location.pathname === '/artistas')}
+            >
+              Artistas
+            </Link>
+
+            <div ref={socialMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setSocialMenuOpen((v) => !v)}
+                aria-expanded={socialMenuOpen}
+                aria-haspopup="menu"
+                data-testid="social-menu-trigger"
+                className={`inline-flex items-center gap-1 pb-0.5 text-sm whitespace-nowrap shrink-0 transition-colors ${
+                  socialMenuOpen
+                    ? 'text-white font-semibold'
+                    : 'text-white/70 hover:text-white font-medium'
+                }`}
+              >
+                <span>Redes sociales</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                    socialMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {socialMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Redes sociales en Instagram"
+                  className="absolute left-0 mt-3 w-60 rounded-2xl bg-[#0F0F12] border border-white/12 shadow-2xl z-50 p-1.5 space-y-0.5"
+                >
+                  {SOCIAL_LINKS.map((item) => (
+                    <a
+                      key={item.handle}
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      role="menuitem"
+                      onClick={() => setSocialMenuOpen(false)}
+                      className="w-full px-3.5 py-2.5 rounded-xl text-sm text-white/90 hover:bg-white/10 transition-colors flex items-center justify-between gap-3"
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Instagram className="w-4 h-4 text-white/60 shrink-0" strokeWidth={1.75} />
+                        <span className="font-medium truncate">{item.handle}</span>
+                      </span>
+                      <ArrowUpRight className="w-3.5 h-3.5 text-white/45 shrink-0" />
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {isAdmin && (
+              <Link
+                to="/admin"
+                className={navLinkClass(location.pathname.startsWith('/admin'))}
+              >
+                Admin
+              </Link>
+            )}
+          </nav>
+        </div>
+
+        {/* Zone 2 (Center): Centered Brand Logo */}
+        <div className="flex items-center justify-center shrink-0">
           <Link
             to="/"
-            className="font-display text-lg sm:text-xl font-bold tracking-[-0.03em] whitespace-nowrap shrink-0 text-white"
+            aria-label="Inicio"
+            data-testid="header-brand-logo"
+            className="inline-flex items-center justify-center rounded-xl px-1 py-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
           >
-            @javii.designs
+            <img
+              src="/src/assets/images/logo-j2.png"
+              alt="Logo J2"
+              className="h-10 sm:h-11 w-auto object-contain select-none transition-transform duration-200 hover:scale-105"
+              draggable={false}
+            />
           </Link>
         </div>
 
-        {/* Zone 2: Primary text navigation */}
-        <nav aria-label="Navegación principal" className="hidden md:flex items-center gap-7">
-          <Link to="/" className={navLinkClass(location.pathname === '/')}>
-            Inicio
-          </Link>
-          <Link
-            to="/posters"
-            className={navLinkClass(
-              location.pathname === '/posters' && !location.pathname.includes('/posters/')
-            )}
-          >
-            Tienda
-          </Link>
-          <Link
-            to="/artistas"
-            className={navLinkClass(location.pathname === '/artistas')}
-          >
-            Artistas
-          </Link>
-
-          <div ref={socialMenuRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setSocialMenuOpen((v) => !v)}
-              aria-expanded={socialMenuOpen}
-              aria-haspopup="menu"
-              data-testid="social-menu-trigger"
-              className={`inline-flex items-center gap-1 pb-0.5 text-sm whitespace-nowrap shrink-0 transition-colors ${
-                socialMenuOpen
-                  ? 'text-white font-semibold'
-                  : 'text-white/70 hover:text-white font-medium'
-              }`}
-            >
-              <span>Redes sociales</span>
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                  socialMenuOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-
-            {socialMenuOpen && (
-              <div
-                role="menu"
-                aria-label="Redes sociales en Instagram"
-                className="absolute left-0 mt-3 w-60 rounded-2xl bg-[#0F0F12] border border-white/12 shadow-2xl z-50 p-1.5 space-y-0.5"
-              >
-                {SOCIAL_LINKS.map((item) => (
-                  <a
-                    key={item.handle}
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    role="menuitem"
-                    onClick={() => setSocialMenuOpen(false)}
-                    className="w-full px-3.5 py-2.5 rounded-xl text-sm text-white/90 hover:bg-white/10 transition-colors flex items-center justify-between gap-3"
-                  >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <Instagram className="w-4 h-4 text-white/60 shrink-0" strokeWidth={1.75} />
-                      <span className="font-medium truncate">{item.handle}</span>
-                    </span>
-                    <ArrowUpRight className="w-3.5 h-3.5 text-white/45 shrink-0" />
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {isAdmin && (
-            <Link
-              to="/admin"
-              className={navLinkClass(location.pathname.startsWith('/admin'))}
-            >
-              Admin
-            </Link>
-          )}
-        </nav>
-
-        {/* Zone 3: Search, Account, Cart */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        {/* Zone 3 (Right): Search, Account, Cart */}
+        <div className="flex items-center justify-end gap-1 sm:gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setSearchOpen((v) => !v)}
             aria-label={searchOpen ? 'Cerrar buscador' : 'Buscar pósters'}
             aria-expanded={searchOpen}
-            className="h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-2 text-sm font-medium text-white hover:bg-white/10 transition-colors whitespace-nowrap shrink-0"
+            className="w-9 h-9 sm:w-auto sm:h-10 sm:px-3 rounded-xl flex items-center justify-center gap-2 text-sm font-medium text-white hover:bg-white/10 transition-colors whitespace-nowrap shrink-0"
           >
             <Search className="w-4 h-4" strokeWidth={1.75} />
-            <span className="hidden sm:inline">Buscar</span>
+            <span className="hidden lg:inline">Buscar</span>
           </button>
 
           <Link
             to="/cuenta"
             aria-label="Cuenta de usuario"
-            className="h-10 px-2.5 sm:px-3 rounded-xl flex items-center gap-2 text-sm font-medium text-white hover:bg-white/10 transition-colors whitespace-nowrap shrink-0"
+            className="w-9 h-9 sm:w-auto sm:h-10 sm:px-3 rounded-xl flex items-center justify-center gap-2 text-sm font-medium text-white hover:bg-white/10 transition-colors whitespace-nowrap shrink-0"
           >
             <UserIcon className="w-4 h-4" strokeWidth={1.75} />
-            <span className="hidden sm:inline">
+            <span className="hidden lg:inline">
               {user ? user.displayName?.split(' ')[0] || 'Cuenta' : 'Cuenta'}
             </span>
           </Link>
@@ -248,7 +260,7 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
             type="button"
             onClick={() => setIsCartOpen(true)}
             aria-label={`Abrir cesta con ${cartTotals.itemCount} productos`}
-            className="h-10 px-3 sm:px-4 rounded-xl flex items-center gap-2 text-sm font-medium bg-white text-[#0A0A0A] hover:bg-white/90 transition-colors whitespace-nowrap shrink-0"
+            className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-xl flex items-center gap-1.5 sm:gap-2 text-sm font-medium bg-white text-[#0A0A0A] hover:bg-white/90 transition-colors whitespace-nowrap shrink-0"
           >
             <ShoppingBag className="w-4 h-4" strokeWidth={1.75} />
             <span className="hidden sm:inline">Cesta</span>

@@ -243,6 +243,10 @@ export function AdminPage() {
       setFeedback('Sube o indica una imagen para el póster.');
       return;
     }
+    if (/^https?:\/\/(www\.)?postimg\.cc\//i.test(pImage.trim())) {
+      setFeedback('Ese enlace es una página de Postimg, no una imagen directa. Sube el archivo o usa la URL directa de imagen (i.postimg.cc/...).');
+      return;
+    }
 
     if (isSeedPreview) {
       await seedInitialCatalog();

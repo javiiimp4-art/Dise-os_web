@@ -27,6 +27,7 @@ export function SRA3PosterFrame({
   const rafRef = useRef<number | null>(null);
   const grainId = useId().replace(/:/g, '');
   const [imgError, setImgError] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [canHover, setCanHover] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [tilt, setTilt] = useState(() => computeTiltTransform(0.5, 0.5, false, false));
@@ -34,6 +35,7 @@ export function SRA3PosterFrame({
 
   useEffect(() => {
     setImgError(false);
+    setRetryCount(0);
   }, [src]);
 
   useEffect(() => {
@@ -112,7 +114,7 @@ export function SRA3PosterFrame({
       onPointerLeave={handlePointerLeave}
       className={`relative w-full aspect-[32/45] ${radiusClass} ${className}`}
     >
-      {/* Realistic subtle corner-curl contact shadows so paper feels physically glued onto granite stone */}
+      {/* Realistic subtle corner-curl contact shadows & crisp paper edge on black wall */}
       {variant === 'wall-mounted' && (
         <>
           <div
@@ -125,7 +127,7 @@ export function SRA3PosterFrame({
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -inset-[1px] bg-gradient-to-br from-white/25 via-white/[0.04] to-black/95"
+            className="pointer-events-none absolute -inset-[1px] bg-gradient-to-br from-white/25 via-white/[0.08] to-white/[0.06]"
           />
         </>
       )}
@@ -149,12 +151,24 @@ export function SRA3PosterFrame({
           {!imgError && src ? (
             <>
               <img
-                src={src}
+                src={
+                  retryCount > 0 && src.startsWith('/')
+                    ? `${src}${src.includes('?') ? '&' : '?'}r=${retryCount}`
+                    : src
+                }
                 alt={alt}
-                loading={priority ? 'eager' : 'lazy'}
+                loading={priority || src.startsWith('/src/assets/') ? 'eager' : 'lazy'}
                 decoding="async"
                 referrerPolicy="no-referrer"
-                onError={() => setImgError(true)}
+                onError={() => {
+                  if (retryCount < 2) {
+                    window.setTimeout(() => {
+                      setRetryCount((c) => c + 1);
+                    }, 300);
+                  } else {
+                    setImgError(true);
+                  }
+                }}
                 className="w-full h-full object-cover select-none"
                 draggable={false}
               />
