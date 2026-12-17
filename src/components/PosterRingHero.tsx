@@ -250,6 +250,7 @@ export function PosterRingHero({
         >
           {ringProducts.length > 0 && (
             <div
+              data-testid="hero-ring-stage"
               style={{
                 width: `${layout.cardWidth}px`,
                 height: `${layout.cardHeight}px`,
