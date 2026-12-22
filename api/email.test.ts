@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildOrderEmailContent,
   resolveNotificationRecipient,
-} from './email';
+} from './email.js';
 
 test('resolveNotificationRecipient defaults to javii.designs.pedios@gmail.com and strips leading @', () => {
   const prev = process.env.ORDER_NOTIFICATION_EMAIL;
