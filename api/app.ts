@@ -13,6 +13,25 @@ import {
   sendOrderNotificationEmail,
   type OrderNotificationPayload,
 } from './email.js';
+import {
+  ADMIN_PRODUCT_SET_MUTATION,
+  STOREFRONT_CART_CREATE_MUTATION,
+  STOREFRONT_CUSTOMER_CREATE_MUTATION,
+  STOREFRONT_CUSTOMER_LOGIN_MUTATION,
+  STOREFRONT_CUSTOMER_QUERY,
+  STOREFRONT_CUSTOMER_RECOVER_MUTATION,
+  STOREFRONT_PRODUCTS_QUERY,
+  buildShopifyCsvExport,
+  getPublicShopifyStatus,
+  getShopifyConfig,
+  isValidSafeHttpsUrl,
+  mapShopifyProductNode,
+  shopifyAdminFetch,
+  shopifyStorefrontFetch,
+  verifyShopifyWebhookHmac,
+  type ShopifyProductNode,
+  type SyncProductInput,
+} from './shopify.js';
 
 const adminApp = getApps().length
   ? getApp()
@@ -179,6 +198,90 @@ export function createApp() {
     }
   );
 
+  // Shopify Webhook MUST receive raw Buffer body before express.json()
+  app.post(
+    '/api/webhooks/shopify',
+    express.raw({ type: 'application/json' }),
+    (req: Request, res: Response) => {
+      const config = getShopifyConfig();
+      if (!config.webhookSecret) {
+        res.status(503).json({ error: 'SHOPIFY_WEBHOOK_NOT_CONFIGURED' });
+        return;
+      }
+      const hmacHeader = req.headers['x-shopify-hmac-sha256'];
+      const topicHeader = req.headers['x-shopify-topic'];
+      if (
+        typeof hmacHeader !== 'string' ||
+        !Buffer.isBuffer(req.body) ||
+        !verifyShopifyWebhookHmac(req.body, hmacHeader, config.webhookSecret)
+      ) {
+        res.status(401).json({ error: 'INVALID_SHOPIFY_SIGNATURE' });
+        return;
+      }
+
+      try {
+        const payload = JSON.parse(req.body.toString('utf8')) as {
+          id?: number | string;
+          name?: string;
+          email?: string;
+          total_price?: string;
+          financial_status?: string;
+          shipping_address?: {
+            name?: string;
+            address1?: string;
+            city?: string;
+            zip?: string;
+            country?: string;
+            phone?: string;
+          };
+          line_items?: Array<{
+            product_id?: number | string;
+            title?: string;
+            vendor?: string;
+            variant_title?: string;
+            price?: string;
+            quantity?: number;
+          }>;
+        };
+
+        if (topicHeader === 'orders/paid' || topicHeader === 'orders/create') {
+          const lineItems = Array.isArray(payload.line_items) ? payload.line_items : [];
+          const totalNum = Number.parseFloat(payload.total_price || '0') || 0;
+          void sendOrderNotificationEmail({
+            orderId: String(payload.id || 'shopify'),
+            orderNumber: String(payload.name || payload.id || 'SHOPIFY'),
+            customerName: payload.shipping_address?.name || 'Cliente Shopify',
+            customerEmail: payload.email || '',
+            shippingAddress: {
+              fullName: payload.shipping_address?.name || '',
+              line1: payload.shipping_address?.address1 || '',
+              city: payload.shipping_address?.city || '',
+              postalCode: payload.shipping_address?.zip || '',
+              country: payload.shipping_address?.country || '',
+              phone: payload.shipping_address?.phone || '',
+            },
+            items: lineItems.slice(0, 50).map((li) => ({
+              productId: String(li.product_id || ''),
+              name: String(li.title || 'Póster').slice(0, 160),
+              artistName: String(li.vendor || '').slice(0, 100),
+              size: String(li.variant_title || '32 × 45 cm').slice(0, 40),
+              price: Number.parseFloat(li.price || '0') || 0,
+              quantity: Math.max(1, Math.floor(Number(li.quantity || 1))),
+            })),
+            subtotal: totalNum,
+            shippingCost: 0,
+            total: totalNum,
+            paymentStatus: payload.financial_status === 'paid' ? 'Pagado' : 'Pendiente',
+          }).catch((err) => console.error('Shopify order email failed:', err));
+        }
+
+        res.json({ received: true });
+      } catch {
+        res.status(400).json({ error: 'INVALID_SHOPIFY_PAYLOAD' });
+      }
+    }
+  );
+
   app.use(express.json({ limit: '1mb' }));
 
   // Serve local uploads safely when BLOB_READ_WRITE_TOKEN is not configured
@@ -196,12 +299,490 @@ export function createApp() {
 
   // Public environment capability check (booleans only, never secrets)
   app.get('/api/health-config', (_req: Request, res: Response) => {
+    const shopify = getPublicShopifyStatus(getShopifyConfig());
     res.json({
       stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
       webhookConfigured: Boolean(process.env.STRIPE_WEBHOOK_SECRET),
       blobConfigured: Boolean(process.env.BLOB_READ_WRITE_TOKEN),
       emailConfigured: isEmailConfigured(),
+      shopifyConfigured: shopify.configured,
+      shopifyAdminConfigured: shopify.adminConfigured,
+      shopifyWebhookConfigured: shopify.webhookConfigured,
+      shopifyStoreDomain: shopify.storeDomain,
+      shopifyAccountUrl: shopify.accountUrl,
     });
+  });
+
+  // --- Shopify Headless / Storefront API ---
+  app.get('/api/shopify/status', (_req: Request, res: Response) => {
+    res.json(getPublicShopifyStatus(getShopifyConfig()));
+  });
+
+  app.get('/api/shopify/products', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    if (!config.storefrontConfigured) {
+      res.json({
+        configured: false,
+        storeDomain: '',
+        products: [],
+      });
+      return;
+    }
+
+    try {
+      const buyerIp =
+        typeof req.headers['x-forwarded-for'] === 'string'
+          ? req.headers['x-forwarded-for'].split(',')[0].trim()
+          : req.socket.remoteAddress || undefined;
+      const data = await shopifyStorefrontFetch<{
+        products: { nodes: ShopifyProductNode[] };
+      }>(config, STOREFRONT_PRODUCTS_QUERY, { first: 100 }, buyerIp);
+      const products = (data.products?.nodes || []).map(mapShopifyProductNode);
+      res.json({
+        configured: true,
+        storeDomain: config.storeDomain,
+        products,
+      });
+    } catch (err) {
+      console.error('Shopify products fetch failed:', err);
+      res.status(502).json({
+        error: 'SHOPIFY_PRODUCTS_FAILED',
+        message: 'No se pudo consultar el catálogo en Shopify Storefront API.',
+      });
+    }
+  });
+
+  app.post('/api/shopify/cart/create', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    if (!config.storefrontConfigured) {
+      res.status(503).json({
+        error: 'SHOPIFY_NOT_CONFIGURED',
+        message:
+          'Conecta las variables SHOPIFY_STORE_DOMAIN y SHOPIFY_STOREFRONT_PRIVATE_TOKEN (o PUBLIC_TOKEN) para abrir el pago y envío en Shopify.',
+      });
+      return;
+    }
+
+    const body = req.body as {
+      lines?: Array<{ variantId?: string; quantity?: number; slug?: string }>;
+      email?: string;
+      customerAccessToken?: string;
+      note?: string;
+    };
+
+    const rawLines = Array.isArray(body?.lines) ? body.lines : [];
+    if (rawLines.length === 0 || rawLines.length > 50) {
+      res.status(400).json({ error: 'INVALID_CART_LINES', message: 'Tu cesta está vacía.' });
+      return;
+    }
+
+    const lines: Array<{ merchandiseId: string; quantity: number }> = [];
+    for (const line of rawLines) {
+      const variantId = typeof line?.variantId === 'string' ? line.variantId.trim() : '';
+      const qty = typeof line?.quantity === 'number' ? Math.floor(line.quantity) : 0;
+      if (
+        !variantId ||
+        !/^gid:\/\/shopify\/ProductVariant\/\d+$/.test(variantId) ||
+        !Number.isInteger(qty) ||
+        qty < 1 ||
+        qty > 50
+      ) {
+        res.status(422).json({
+          error: 'MISSING_SHOPIFY_VARIANT',
+          message:
+            'Alguno de los pósters aún no está sincronizado con Shopify. Sincroniza los productos desde el panel de administración.',
+        });
+        return;
+      }
+      lines.push({ merchandiseId: variantId, quantity: qty });
+    }
+
+    const totalQty = lines.reduce((sum, l) => sum + l.quantity, 0);
+    const hasBulkDiscount = totalQty >= 2;
+    const attributes = [
+      { key: 'source', value: 'j2-headless-storefront' },
+      { key: 'bulk_discount_eligible', value: hasBulkDiscount ? 'yes-20-percent' : 'no' },
+      { key: 'poster_quantity', value: String(totalQty) },
+    ];
+
+    const buyerIdentity: Record<string, string> = {};
+    if (typeof body?.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())) {
+      buyerIdentity.email = body.email.trim().slice(0, 160);
+    }
+    if (
+      typeof body?.customerAccessToken === 'string' &&
+      body.customerAccessToken.trim().length >= 8 &&
+      body.customerAccessToken.trim().length <= 512
+    ) {
+      buyerIdentity.customerAccessToken = body.customerAccessToken.trim();
+    }
+
+    try {
+      const buyerIp =
+        typeof req.headers['x-forwarded-for'] === 'string'
+          ? req.headers['x-forwarded-for'].split(',')[0].trim()
+          : req.socket.remoteAddress || undefined;
+
+      const cartInput: Record<string, unknown> = {
+        lines,
+        attributes,
+        note: hasBulkDiscount
+          ? 'Pedido 2+ pósters: aplica descuento automático del 20%.'
+          : typeof body?.note === 'string'
+            ? body.note.slice(0, 280)
+            : '',
+      };
+      if (Object.keys(buyerIdentity).length > 0) {
+        cartInput.buyerIdentity = buyerIdentity;
+      }
+
+      const data = await shopifyStorefrontFetch<{
+        cartCreate: {
+          cart: {
+            id: string;
+            checkoutUrl: string;
+            totalQuantity: number;
+            cost: {
+              subtotalAmount: { amount: string; currencyCode: string };
+              totalAmount: { amount: string; currencyCode: string };
+            };
+          } | null;
+          userErrors: Array<{ field?: string[]; message: string }>;
+        };
+      }>(config, STOREFRONT_CART_CREATE_MUTATION, { input: cartInput }, buyerIp);
+
+      const userErrors = data.cartCreate?.userErrors || [];
+      const cart = data.cartCreate?.cart;
+      if (userErrors.length > 0 || !cart || !isValidSafeHttpsUrl(cart.checkoutUrl)) {
+        res.status(400).json({
+          error: 'SHOPIFY_CART_ERROR',
+          message: userErrors.map((e) => e.message).join(' · ') || 'No se pudo crear el checkout en Shopify.',
+        });
+        return;
+      }
+
+      res.json({
+        cartId: cart.id,
+        checkoutUrl: cart.checkoutUrl,
+        totalQuantity: cart.totalQuantity,
+        cost: cart.cost,
+      });
+    } catch (err) {
+      console.error('Shopify cartCreate error:', err);
+      res.status(502).json({
+        error: 'SHOPIFY_CART_FAILED',
+        message: 'Error al conectar con el checkout de Shopify.',
+      });
+    }
+  });
+
+  // Shopify Customer Account API proxy (Storefront API)
+  app.post('/api/shopify/customer/login', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    if (!config.storefrontConfigured) {
+      res.status(503).json({
+        error: 'SHOPIFY_NOT_CONFIGURED',
+        message: 'Las cuentas de Shopify todavía no están configuradas.',
+      });
+      return;
+    }
+
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 4 || password.length > 200) {
+      res.status(400).json({ error: 'INVALID_CREDENTIALS', message: 'Introduce email y contraseña válidos.' });
+      return;
+    }
+
+    try {
+      const data = await shopifyStorefrontFetch<{
+        customerAccessTokenCreate: {
+          customerAccessToken: { accessToken: string; expiresAt: string } | null;
+          customerUserErrors: Array<{ code?: string; message: string }>;
+        };
+      }>(config, STOREFRONT_CUSTOMER_LOGIN_MUTATION, { input: { email, password } });
+
+      const errors = data.customerAccessTokenCreate?.customerUserErrors || [];
+      const token = data.customerAccessTokenCreate?.customerAccessToken;
+      if (errors.length > 0 || !token?.accessToken) {
+        res.status(401).json({
+          error: 'LOGIN_FAILED',
+          message: errors.map((e) => e.message).join(' · ') || 'Credenciales incorrectas en Shopify.',
+        });
+        return;
+      }
+      res.json({ accessToken: token.accessToken, expiresAt: token.expiresAt });
+    } catch (err) {
+      console.error('Shopify customer login failed:', err);
+      res.status(502).json({ error: 'SHOPIFY_AUTH_FAILED', message: 'No se pudo iniciar sesión en Shopify.' });
+    }
+  });
+
+  app.post('/api/shopify/customer/register', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    if (!config.storefrontConfigured) {
+      res.status(503).json({
+        error: 'SHOPIFY_NOT_CONFIGURED',
+        message: 'Las cuentas de Shopify todavía no están configuradas.',
+      });
+      return;
+    }
+
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const firstName = typeof req.body?.firstName === 'string' ? req.body.firstName.trim().slice(0, 80) : '';
+    const lastName = typeof req.body?.lastName === 'string' ? req.body.lastName.trim().slice(0, 80) : '';
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 5 || password.length > 200) {
+      res.status(400).json({
+        error: 'INVALID_REGISTRATION',
+        message: 'Usa un email válido y una contraseña de al menos 5 caracteres.',
+      });
+      return;
+    }
+
+    try {
+      const data = await shopifyStorefrontFetch<{
+        customerCreate: {
+          customer: { id: string; email: string; firstName?: string; lastName?: string } | null;
+          customerUserErrors: Array<{ code?: string; message: string }>;
+        };
+      }>(config, STOREFRONT_CUSTOMER_CREATE_MUTATION, {
+        input: { email, password, firstName, lastName, acceptsMarketing: false },
+      });
+
+      const errors = data.customerCreate?.customerUserErrors || [];
+      if (errors.length > 0 || !data.customerCreate?.customer) {
+        res.status(400).json({
+          error: 'REGISTER_FAILED',
+          message: errors.map((e) => e.message).join(' · ') || 'No se pudo crear la cuenta en Shopify.',
+        });
+        return;
+      }
+
+      // Immediately issue customer access token for seamless sign-in
+      const loginData = await shopifyStorefrontFetch<{
+        customerAccessTokenCreate: {
+          customerAccessToken: { accessToken: string; expiresAt: string } | null;
+        };
+      }>(config, STOREFRONT_CUSTOMER_LOGIN_MUTATION, { input: { email, password } });
+
+      res.json({
+        customer: data.customerCreate.customer,
+        accessToken: loginData.customerAccessTokenCreate?.customerAccessToken?.accessToken || '',
+        expiresAt: loginData.customerAccessTokenCreate?.customerAccessToken?.expiresAt || '',
+      });
+    } catch (err) {
+      console.error('Shopify customer register failed:', err);
+      res.status(502).json({ error: 'SHOPIFY_REGISTER_FAILED', message: 'No se pudo crear la cuenta en Shopify.' });
+    }
+  });
+
+  app.post('/api/shopify/customer/recover', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    if (!config.storefrontConfigured) {
+      res.status(503).json({
+        error: 'SHOPIFY_NOT_CONFIGURED',
+        message: 'Las cuentas de Shopify todavía no están configuradas.',
+      });
+      return;
+    }
+
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      res.status(400).json({ error: 'INVALID_EMAIL', message: 'Introduce un email válido.' });
+      return;
+    }
+
+    try {
+      await shopifyStorefrontFetch(config, STOREFRONT_CUSTOMER_RECOVER_MUTATION, { email });
+      res.json({ sent: true });
+    } catch (err) {
+      console.error('Shopify customer recover failed:', err);
+      res.status(502).json({ error: 'SHOPIFY_RECOVER_FAILED', message: 'No se pudo enviar el correo de recuperación.' });
+    }
+  });
+
+  app.get('/api/shopify/customer/me', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    if (!config.storefrontConfigured) {
+      res.status(503).json({ error: 'SHOPIFY_NOT_CONFIGURED' });
+      return;
+    }
+    const authHeader = req.headers.authorization || '';
+    const token = authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length).trim() : '';
+    if (!token || token.length < 8 || token.length > 512) {
+      res.status(401).json({ error: 'UNAUTHORIZED', message: 'Sesión de Shopify requerida.' });
+      return;
+    }
+
+    try {
+      const data = await shopifyStorefrontFetch<{
+        customer: Record<string, unknown> | null;
+      }>(config, STOREFRONT_CUSTOMER_QUERY, { customerAccessToken: token });
+
+      if (!data.customer) {
+        res.status(401).json({ error: 'INVALID_CUSTOMER_TOKEN', message: 'La sesión ha caducado.' });
+        return;
+      }
+      res.json({ customer: data.customer });
+    } catch (err) {
+      console.error('Shopify customer profile failed:', err);
+      res.status(502).json({ error: 'SHOPIFY_PROFILE_FAILED', message: 'No se pudo cargar tu cuenta de Shopify.' });
+    }
+  });
+
+  // Admin-gated: sync currently published catalog into Shopify via Admin GraphQL API
+  app.post('/api/shopify/sync-products', requireAdmin, async (req: AuthenticatedRequest, res: Response) => {
+    const config = getShopifyConfig();
+    if (!config.adminConfigured) {
+      res.status(503).json({
+        error: 'SHOPIFY_ADMIN_NOT_CONFIGURED',
+        message:
+          'Configura SHOPIFY_STORE_DOMAIN y SHOPIFY_ADMIN_ACCESS_TOKEN para sincronizar automáticamente los pósters con Shopify.',
+      });
+      return;
+    }
+
+    const rawProducts = Array.isArray(req.body?.products) ? (req.body.products as SyncProductInput[]) : [];
+    if (rawProducts.length === 0 || rawProducts.length > 150) {
+      res.status(400).json({ error: 'INVALID_PRODUCTS_PAYLOAD', message: 'Envía entre 1 y 150 productos.' });
+      return;
+    }
+
+    const baseUrl = resolveBaseUrl(req);
+    const results: Array<{
+      slug: string;
+      status: 'synced' | 'error';
+      shopifyProductId?: string;
+      shopifyVariantId?: string;
+      error?: string;
+    }> = [];
+
+    for (const p of rawProducts) {
+      if (!p || typeof p.slug !== 'string' || typeof p.name !== 'string' || !/^[a-z0-9-]+$/.test(p.slug)) {
+        continue;
+      }
+      const rawImg = typeof p.image === 'string' ? p.image.trim() : '';
+      const imageUrl = /^https:\/\//i.test(rawImg)
+        ? rawImg
+        : rawImg.startsWith('/')
+          ? `${baseUrl}${rawImg}`
+          : '';
+      const priceStr = Math.max(0, Number(p.price) || 0).toFixed(2);
+      const stockNum = Math.max(0, Math.floor(Number(p.stock) || 0));
+
+      const productSet: Record<string, unknown> = {
+        handle: p.slug,
+        title: p.name.slice(0, 160),
+        descriptionHtml: `<p>${String(p.description || `Póster ${p.name} · ${p.size || '32 × 45 cm'}`)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')}</p>`,
+        vendor: String(p.artistName || 'J2 Posters').slice(0, 120),
+        productType: String(p.category || 'Poster').slice(0, 80),
+        status: p.available ? 'ACTIVE' : 'DRAFT',
+        tags: [
+          ...(Array.isArray(p.tags) ? p.tags.slice(0, 8).map((t) => String(t).slice(0, 40)) : []),
+          String(p.artistName || '').slice(0, 40),
+          '20-off-2plus',
+        ].filter(Boolean),
+        productOptions: [
+          {
+            name: 'Tamaño',
+            values: [{ name: String(p.size || '32 × 45 cm').slice(0, 60) }],
+          },
+        ],
+        variants: [
+          {
+            optionValues: [
+              {
+                optionName: 'Tamaño',
+                name: String(p.size || '32 × 45 cm').slice(0, 60),
+              },
+            ],
+            price: priceStr,
+            sku: `J2-${p.slug.toUpperCase().slice(0, 32)}`,
+            inventoryPolicy: 'DENY',
+            inventoryQuantities: [],
+          },
+        ],
+      };
+
+      if (imageUrl && isValidSafeHttpsUrl(imageUrl)) {
+        productSet.files = [
+          {
+            originalSource: imageUrl,
+            contentType: 'IMAGE',
+            alt: `${p.name} — ${p.artistName || 'J2 Posters'}`.slice(0, 160),
+          },
+        ];
+      }
+
+      // Avoid empty inventoryQuantities error on stores without locationId
+      const variantRef = (productSet.variants as Array<Record<string, unknown>>)[0];
+      delete variantRef.inventoryQuantities;
+      variantRef.inventoryItem = { tracked: false };
+      if (stockNum >= 0) {
+        variantRef.sku = `J2-${p.slug.toUpperCase().slice(0, 32)}`;
+      }
+
+      try {
+        const data = await shopifyAdminFetch<{
+          productSet: {
+            product: {
+              id: string;
+              handle: string;
+              variants?: { nodes?: Array<{ id: string }> };
+            } | null;
+            userErrors: Array<{ message: string }>;
+          };
+        }>(config, ADMIN_PRODUCT_SET_MUTATION, {
+          synchronous: true,
+          productSet,
+        });
+
+        const errors = data.productSet?.userErrors || [];
+        if (errors.length > 0 || !data.productSet?.product) {
+          results.push({
+            slug: p.slug,
+            status: 'error',
+            error: errors.map((e) => e.message).join(' · ') || 'Error al sincronizar.',
+          });
+        } else {
+          results.push({
+            slug: p.slug,
+            status: 'synced',
+            shopifyProductId: data.productSet.product.id,
+            shopifyVariantId: data.productSet.product.variants?.nodes?.[0]?.id || '',
+          });
+        }
+      } catch (err) {
+        results.push({
+          slug: p.slug,
+          status: 'error',
+          error: err instanceof Error ? err.message : 'Error de red con Shopify.',
+        });
+      }
+    }
+
+    const syncedCount = results.filter((r) => r.status === 'synced').length;
+    const errorCount = results.filter((r) => r.status === 'error').length;
+    res.json({ syncedCount, errorCount, results });
+  });
+
+  // Admin-gated: export Shopify-ready CSV for instant manual import
+  app.post('/api/shopify/export-csv', requireAdmin, (req: AuthenticatedRequest, res: Response) => {
+    const rawProducts = Array.isArray(req.body?.products) ? (req.body.products as SyncProductInput[]) : [];
+    if (rawProducts.length === 0 || rawProducts.length > 250) {
+      res.status(400).json({ error: 'INVALID_PRODUCTS_PAYLOAD', message: 'No hay productos para exportar.' });
+      return;
+    }
+    const baseUrl = resolveBaseUrl(req);
+    const csv = buildShopifyCsvExport(rawProducts, baseUrl);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="shopify-posters.csv"');
+    res.send(csv);
   });
 
   // Notify merchant email on new order placement

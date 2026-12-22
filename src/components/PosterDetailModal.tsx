@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Minus, Plus, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import {
+  calculateBulkDiscount,
   formatEuro,
   getPosterCreatorHandle,
   STANDARD_POSTER_SIZE,
@@ -44,6 +45,7 @@ export function PosterDetailModal({ product, onClose }: PosterDetailModalProps) 
     .reduce((sum, item) => sum + item.quantity, 0);
   const maxSelectable = Math.max(0, product.stock - inCartForProduct);
   const isSoldOut = !product.available || product.stock <= 0;
+  const pricePreview = calculateBulkDiscount(product.price, quantity);
 
   return (
     <div
@@ -108,16 +110,38 @@ export function PosterDetailModal({ product, onClose }: PosterDetailModalProps) 
             </div>
 
             {/* Price & Availability */}
-            <div className="flex items-baseline justify-between gap-4 border-y border-white/10 py-2 md:py-4">
-              <span
-                data-testid="modal-dynamic-price"
-                className="font-num text-xl md:text-2xl font-semibold text-white"
+            <div className="border-y border-white/10 py-2 md:py-4 space-y-1.5">
+              <div className="flex items-baseline justify-between gap-4">
+                <div className="flex items-baseline gap-2.5 flex-wrap">
+                  <span
+                    data-testid="modal-dynamic-price"
+                    className="font-num text-xl md:text-2xl font-semibold text-white"
+                  >
+                    {formatEuro(pricePreview.discountedSubtotal)}
+                  </span>
+                  {pricePreview.qualifies && (
+                    <>
+                      <span className="font-num text-xs md:text-sm text-white/45 line-through">
+                        {formatEuro(pricePreview.originalSubtotal)}
+                      </span>
+                      <span className="text-[11px] font-semibold text-[#7CE0A0]">
+                        -20% aplicado
+                      </span>
+                    </>
+                  )}
+                </div>
+                <span className="text-xs text-white/65 shrink-0">
+                  {isSoldOut ? 'Agotado' : 'Unidades limitadas'}
+                </span>
+              </div>
+              <p
+                data-testid="modal-discount-notice"
+                className="text-[11px] md:text-xs text-white/70"
               >
-                {formatEuro(product.price * quantity)}
-              </span>
-              <span className="text-xs text-white/65">
-                {isSoldOut ? 'Agotado' : 'Unidades limitadas'}
-              </span>
+                {pricePreview.qualifies
+                  ? `Ahorras ${formatEuro(pricePreview.discountAmount)} con el 20% de descuento por pedir 2+ pósters.`
+                  : '20% de descuento automático al pedir 2 o más pósters.'}
+              </p>
             </div>
 
             {/* Fixed Format & Specifications */}
@@ -187,7 +211,7 @@ export function PosterDetailModal({ product, onClose }: PosterDetailModalProps) 
                   ? 'Agotado'
                   : maxSelectable <= 0
                   ? 'Máximo en cesta'
-                  : `Añadir al carrito · ${formatEuro(product.price * quantity)}`}
+                  : `Añadir al carrito · ${formatEuro(pricePreview.discountedSubtotal)}`}
               </button>
             </div>
           </div>

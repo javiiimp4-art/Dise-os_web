@@ -10,8 +10,9 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { LogOut, ShieldCheck } from 'lucide-react';
+import { ExternalLink, LogOut, ShieldCheck } from 'lucide-react';
 import { mapAuthErrorMessage, useAuth } from '../context/AuthContext';
+import { useStore } from '../context/StoreContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { usePageMeta } from '../lib/seo';
 import { formatEuro, validateShippingAddress } from '../lib/storeUtils';
@@ -37,11 +38,19 @@ export function AccountPage() {
     resendVerificationEmail,
     signOutUser,
     updateShippingProfile,
+    shopifyCustomer,
+    shopifyCustomerLoading,
+    shopifySignIn,
+    shopifyRegister,
+    shopifyRecoverPassword,
+    shopifySignOut,
   } = useAuth();
+  const { shopifyStatus } = useStore();
+  const shopifyEnabled = Boolean(shopifyStatus?.configured);
 
   usePageMeta({
     title: 'Mi cuenta — @javii.designs',
-    description: 'Gestiona tu cuenta, dirección de envío e historial de pedidos.',
+    description: 'Gestiona tu cuenta, dirección de envío e historial de pedidos en Shopify.',
   });
 
   const [mode, setMode] = useState<AuthMode>('login');
@@ -143,7 +152,22 @@ export function AccountPage() {
     setSubmitting(true);
 
     try {
-      if (mode === 'login') {
+      if (shopifyEnabled) {
+        if (mode === 'login') {
+          await shopifySignIn(email, password);
+        } else if (mode === 'register') {
+          const parts = name.trim().split(/\s+/);
+          const firstName = parts[0] || '';
+          const lastName = parts.slice(1).join(' ');
+          await shopifyRegister(firstName, lastName, email, password);
+          setAuthSuccess('Cuenta creada en Shopify correctamente.');
+        } else {
+          await shopifyRecoverPassword(email);
+          setAuthSuccess(
+            'Si existe una cuenta con ese email, Shopify te ha enviado un enlace para restablecer tu contraseña.'
+          );
+        }
+      } else if (mode === 'login') {
         await signInWithEmail(email, password);
       } else if (mode === 'register') {
         if (!name.trim()) {
@@ -162,7 +186,7 @@ export function AccountPage() {
         );
       }
     } catch (err) {
-      setAuthError(mapAuthErrorMessage(err));
+      setAuthError(shopifyEnabled ? (err instanceof Error ? err.message : 'Error de autenticación en Shopify.') : mapAuthErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -221,7 +245,150 @@ export function AccountPage() {
     }
   };
 
-  if (!authReady) {
+  if (shopifyCustomer) {
+    const customerOrders = shopifyCustomer.orders?.nodes || [];
+    const displayName = [shopifyCustomer.firstName, shopifyCustomer.lastName]
+      .filter(Boolean)
+      .join(' ')
+      .trim() || shopifyCustomer.email;
+
+    return (
+      <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 pt-24 pb-16 sm:pb-20 space-y-10 text-[#F5F5F4]">
+        <div className="border-b border-white/10 pb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="font-display text-3xl font-semibold tracking-tight text-white">
+              Mi cuenta
+            </h1>
+            <p className="text-sm text-white/60 mt-1">
+              {displayName} · {shopifyCustomer.email} · Cuenta Shopify
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {shopifyStatus?.accountUrl && (
+              <a
+                href={shopifyStatus.accountUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="h-10 px-4 rounded-xl inline-flex items-center gap-2 text-sm font-medium border border-white/20 text-white hover:border-white transition-colors"
+              >
+                <span>Gestionar en Shopify</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={shopifySignOut}
+              className="h-10 px-4 rounded-xl inline-flex items-center gap-2 text-sm font-medium border border-white/20 text-white hover:border-white transition-colors"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Cerrar sesión</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+          <section className="lg:col-span-4 rounded-2xl border border-white/10 p-6 space-y-4 bg-[#0E0E11]">
+            <h2 className="font-display text-xl font-semibold text-white">
+              Dirección principal
+            </h2>
+            {shopifyCustomer.defaultAddress ? (
+              <div className="text-sm text-white/75 space-y-1">
+                <p className="font-medium text-white">
+                  {shopifyCustomer.defaultAddress.name || displayName}
+                </p>
+                <p>{shopifyCustomer.defaultAddress.address1}</p>
+                <p>
+                  {shopifyCustomer.defaultAddress.zip} {shopifyCustomer.defaultAddress.city}
+                </p>
+                <p>{shopifyCustomer.defaultAddress.country}</p>
+              </div>
+            ) : (
+              <p className="text-sm text-white/55">
+                Tu dirección se guardará automáticamente al completar tu primer pedido en Shopify.
+              </p>
+            )}
+          </section>
+
+          <section className="lg:col-span-8 space-y-5">
+            <div className="flex items-baseline justify-between">
+              <h2 className="font-display text-xl font-semibold text-white">
+                Pedidos en Shopify
+              </h2>
+              <span className="font-num text-xs text-white/55">
+                {customerOrders.length} {customerOrders.length === 1 ? 'pedido' : 'pedidos'}
+              </span>
+            </div>
+
+            {shopifyCustomerLoading ? (
+              <div className="h-28 rounded-2xl bg-white/[0.06] animate-pulse" />
+            ) : customerOrders.length === 0 ? (
+              <div className="rounded-2xl border border-white/10 bg-[#0E0E11] p-10 text-center space-y-3">
+                <p className="text-sm text-white/60">
+                  Todavía no tienes pedidos registrados en esta cuenta de Shopify.
+                </p>
+                <Link
+                  to="/posters"
+                  className="inline-block rounded-xl px-5 py-2.5 text-sm font-medium bg-white text-[#0A0A0A]"
+                >
+                  Ver catálogo de pósters
+                </Link>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {customerOrders.map((order) => (
+                  <article
+                    key={order.id}
+                    className="rounded-2xl border border-white/10 p-5 space-y-3 bg-[#0E0E11]"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-white/10 pb-3">
+                      <div>
+                        <span className="font-num text-sm font-semibold text-white">
+                          Pedido {order.name}
+                        </span>
+                        <span className="text-xs text-white/60 ml-3">
+                          {order.financialStatus} · {order.fulfillmentStatus}
+                        </span>
+                      </div>
+                      <span className="font-num text-sm font-semibold text-white">
+                        {formatEuro(Number.parseFloat(order.totalPrice.amount || '0'))}
+                      </span>
+                    </div>
+                    <ul className="space-y-1.5 text-sm">
+                      {order.lineItems.nodes.map((li, idx) => (
+                        <li key={idx} className="flex justify-between gap-3">
+                          <span className="text-white/85">
+                            <span className="font-num text-xs text-white/55 mr-2">
+                              {li.quantity}×
+                            </span>
+                            {li.title}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    {order.statusUrl && (
+                      <div className="pt-2 border-t border-white/10">
+                        <a
+                          href={order.statusUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-medium text-white underline underline-offset-4 hover:text-white/75"
+                        >
+                          <span>Ver seguimiento en Shopify</span>
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </main>
+    );
+  }
+
+  if (!authReady && !shopifyEnabled) {
     return (
       <main className="max-w-[960px] mx-auto px-4 sm:px-6 pt-28 pb-16">
         <div className="h-40 rounded-2xl bg-white/[0.06] animate-pulse" />
@@ -242,24 +409,42 @@ export function AccountPage() {
                 : 'Recuperar contraseña'}
             </h1>
             <p className="text-sm text-white/60">
-              Accede para gestionar tus pedidos, dirección de envío y pagos.
+              {shopifyEnabled
+                ? 'Gestiona tu cuenta de cliente, direcciones y pedidos directamente en Shopify.'
+                : 'Accede para gestionar tus pedidos, dirección de envío y pagos.'}
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={handleGoogleSignIn}
-            className="w-full h-11 px-4 rounded-xl border border-white/20 bg-white/[0.04] text-sm font-semibold text-white hover:border-white hover:bg-white/[0.08] transition-colors flex items-center justify-center gap-2"
-          >
-            Continuar con Google
-          </button>
+          {shopifyEnabled && shopifyStatus?.accountUrl && (
+            <a
+              href={shopifyStatus.accountUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full h-11 px-4 rounded-xl border border-white/20 bg-white/[0.04] text-sm font-semibold text-white hover:border-white hover:bg-white/[0.08] transition-colors flex items-center justify-center gap-2"
+            >
+              <span>Abrir cuenta en Shopify</span>
+              <ExternalLink className="w-4 h-4" />
+            </a>
+          )}
 
-          <div className="relative flex items-center py-1">
-            <div className="flex-grow border-t border-white/10" />
-            <span className="px-3 text-xs text-white/45">o con tu correo</span>
-            <div className="flex-grow border-t border-white/10" />
-          </div>
+          {!shopifyEnabled && (
+            <>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleGoogleSignIn}
+                className="w-full h-11 px-4 rounded-xl border border-white/20 bg-white/[0.04] text-sm font-semibold text-white hover:border-white hover:bg-white/[0.08] transition-colors flex items-center justify-center gap-2"
+              >
+                Continuar con Google
+              </button>
+
+              <div className="relative flex items-center py-1">
+                <div className="flex-grow border-t border-white/10" />
+                <span className="px-3 text-xs text-white/45">o con tu correo</span>
+                <div className="flex-grow border-t border-white/10" />
+              </div>
+            </>
+          )}
 
           <div className="flex border-b border-white/10 text-sm">
             <button
@@ -385,6 +570,19 @@ export function AccountPage() {
                 : 'Enviar enlace de recuperación'}
             </button>
           </form>
+
+          {shopifyEnabled && (
+            <div className="pt-2 border-t border-white/10 text-center">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={handleGoogleSignIn}
+                className="text-xs text-white/50 hover:text-white transition-colors underline underline-offset-4"
+              >
+                Acceso de administración (Google)
+              </button>
+            </div>
+          )}
         </div>
       </main>
     );

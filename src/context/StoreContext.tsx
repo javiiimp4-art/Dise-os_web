@@ -17,11 +17,34 @@ import type { Artist, CartItem, Product } from '../lib/types';
 
 const CART_STORAGE_KEY = 'edicion_sra3_cart_v1';
 
+export interface ShopifyStatus {
+  configured: boolean;
+  storefrontConfigured: boolean;
+  adminConfigured: boolean;
+  webhookConfigured: boolean;
+  storeDomain: string;
+  accountUrl: string;
+  bulkDiscountRate: number;
+  bulkDiscountMinQty: number;
+}
+
+interface ShopifyProductMapping {
+  shopifyProductId: string;
+  shopifyVariantId: string;
+  shopifyHandle: string;
+  title: string;
+  price: number;
+  stock: number;
+  available: boolean;
+}
+
 interface StoreContextValue {
   artists: Artist[];
   products: Product[];
   catalogLoading: boolean;
   isSeedPreview: boolean;
+  shopifyStatus: ShopifyStatus | null;
+  shopifyProductsCount: number;
   refreshCatalog: (includeUnavailable?: boolean) => Promise<void>;
   seedInitialCatalog: () => Promise<void>;
   cart: CartItem[];
@@ -38,6 +61,10 @@ interface StoreContextValue {
   updateCartQuantity: (productId: string, quantity: number, size?: string) => void;
   removeFromCart: (productId: string, size?: string) => void;
   clearCart: () => void;
+  createShopifyCheckout: (opts?: {
+    email?: string;
+    customerAccessToken?: string;
+  }) => Promise<{ checkoutUrl?: string; error?: string }>;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -82,6 +109,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [isSeedPreview, setIsSeedPreview] = useState(false);
+  const [shopifyStatus, setShopifyStatus] = useState<ShopifyStatus | null>(null);
+  const [shopifyProductsCount, setShopifyProductsCount] = useState(0);
 
   const [cart, setCart] = useState<CartItem[]>(loadStoredCart);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -101,8 +130,59 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [cartNotice]);
 
+  const fetchShopifyMappings = useCallback(async (): Promise<Map<string, ShopifyProductMapping>> => {
+    const map = new Map<string, ShopifyProductMapping>();
+    try {
+      const [statusRes, productsRes] = await Promise.all([
+        fetch('/api/shopify/status'),
+        fetch('/api/shopify/products'),
+      ]);
+      if (statusRes.ok) {
+        const statusData = (await statusRes.json()) as ShopifyStatus;
+        setShopifyStatus(statusData);
+      }
+      if (productsRes.ok) {
+        const data = (await productsRes.json()) as {
+          configured?: boolean;
+          products?: ShopifyProductMapping[];
+        };
+        if (data.configured && Array.isArray(data.products)) {
+          setShopifyProductsCount(data.products.length);
+          for (const sp of data.products) {
+            if (sp?.shopifyHandle) {
+              map.set(sp.shopifyHandle.toLowerCase(), sp);
+            }
+          }
+        } else {
+          setShopifyProductsCount(0);
+        }
+      }
+    } catch {
+      // Silently keep local/Firestore catalog available if Shopify proxy is unreachable
+    }
+    return map;
+  }, []);
+
+  const applyShopifyMappings = useCallback(
+    (list: Product[], map: Map<string, ShopifyProductMapping>): Product[] => {
+      if (map.size === 0) return list;
+      return list.map((p) => {
+        const match = map.get(p.slug.toLowerCase());
+        if (!match) return p;
+        return {
+          ...p,
+          shopifyProductId: match.shopifyProductId,
+          shopifyVariantId: match.shopifyVariantId,
+          shopifyHandle: match.shopifyHandle,
+        };
+      });
+    },
+    []
+  );
+
   const refreshCatalog = useCallback(async (includeUnavailable = false) => {
     setCatalogLoading(true);
+    const shopifyMapPromise = fetchShopifyMappings();
     try {
       const artistsSnap = await getDocs(
         query(collection(db, 'artists'), limit(100))
@@ -161,6 +241,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           return a.name.localeCompare(b.name, 'es');
         });
 
+      const shopifyMap = await shopifyMapPromise;
+
       if (loadedArtists.length === 0 && loadedProducts.length === 0) {
         let alreadySeeded = false;
         try {
@@ -172,7 +254,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
         if (!alreadySeeded) {
           setArtists(INITIAL_ARTISTS);
-          setProducts(includeUnavailable ? INITIAL_PRODUCTS : sortRandomly(INITIAL_PRODUCTS));
+          const mappedSeeds = applyShopifyMappings(INITIAL_PRODUCTS, shopifyMap);
+          setProducts(includeUnavailable ? mappedSeeds : sortRandomly(mappedSeeds));
           setIsSeedPreview(true);
         } else {
           setArtists([]);
@@ -196,32 +279,54 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             if (oa !== ob) return oa - ob;
             return a.name.localeCompare(b.name, 'es');
           });
-          const mergedProducts = [
-            ...loadedProducts,
-            ...INITIAL_PRODUCTS.filter((p) => !existingProductIds.has(p.id)),
-          ];
+          const mergedProducts = applyShopifyMappings(
+            [
+              ...loadedProducts,
+              ...INITIAL_PRODUCTS.filter((p) => !existingProductIds.has(p.id)),
+            ],
+            shopifyMap
+          );
           setArtists(mergedArtists);
           setProducts(includeUnavailable ? mergedProducts : sortRandomly(mergedProducts));
         } else {
+          const mapped = applyShopifyMappings(loadedProducts, shopifyMap);
           setArtists(loadedArtists);
-          setProducts(includeUnavailable ? loadedProducts : sortRandomly(loadedProducts));
+          setProducts(includeUnavailable ? mapped : sortRandomly(mapped));
         }
         setIsSeedPreview(false);
       }
     } catch (error) {
       console.error('Error loading catalog from Firestore:', error);
-      // Fallback safely to seed preview if Firestore is temporarily unreachable
+      const shopifyMap = await shopifyMapPromise;
+      const mappedSeeds = applyShopifyMappings(INITIAL_PRODUCTS, shopifyMap);
       setArtists(INITIAL_ARTISTS);
-      setProducts(includeUnavailable ? INITIAL_PRODUCTS : sortRandomly(INITIAL_PRODUCTS));
+      setProducts(includeUnavailable ? mappedSeeds : sortRandomly(mappedSeeds));
       setIsSeedPreview(true);
     } finally {
       setCatalogLoading(false);
     }
-  }, [sortRandomly]);
+  }, [sortRandomly, fetchShopifyMappings, applyShopifyMappings]);
 
   useEffect(() => {
     void refreshCatalog(false);
   }, [refreshCatalog]);
+
+  // Keep cart items' shopifyVariantId synced with latest catalog mappings
+  useEffect(() => {
+    if (products.length === 0) return;
+    setCart((prev) => {
+      let changed = false;
+      const next = prev.map((item) => {
+        const match = products.find((p) => p.id === item.productId || p.slug === item.slug);
+        if (match?.shopifyVariantId && match.shopifyVariantId !== item.shopifyVariantId) {
+          changed = true;
+          return { ...item, shopifyVariantId: match.shopifyVariantId };
+        }
+        return item;
+      });
+      return changed ? next : prev;
+    });
+  }, [products]);
 
   const seedInitialCatalog = useCallback(async () => {
     try {
@@ -306,6 +411,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
                   quantity: Math.min(product.stock, item.quantity + quantity),
                   stock: product.stock,
                   price: targetPrice,
+                  shopifyVariantId: product.shopifyVariantId || item.shopifyVariantId,
                 }
               : item
           );
@@ -323,6 +429,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             price: targetPrice,
             quantity,
             stock: product.stock,
+            shopifyVariantId: product.shopifyVariantId,
           },
         ];
       });
@@ -378,6 +485,56 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setCart([]);
   }, []);
 
+  const createShopifyCheckout = useCallback(
+    async (opts?: {
+      email?: string;
+      customerAccessToken?: string;
+    }): Promise<{ checkoutUrl?: string; error?: string }> => {
+      const lines = cart.map((item) => {
+        const catalogMatch = products.find(
+          (p) => p.id === item.productId || p.slug === item.slug
+        );
+        return {
+          variantId: item.shopifyVariantId || catalogMatch?.shopifyVariantId || '',
+          quantity: item.quantity,
+          slug: item.slug,
+        };
+      });
+
+      try {
+        const res = await fetch('/api/shopify/cart/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            lines,
+            email: opts?.email,
+            customerAccessToken: opts?.customerAccessToken,
+          }),
+        });
+        const data = (await res.json()) as {
+          checkoutUrl?: string;
+          message?: string;
+        };
+        if (!res.ok || !data.checkoutUrl) {
+          return {
+            error:
+              data.message ||
+              'No se pudo iniciar el checkout en Shopify.',
+          };
+        }
+        return { checkoutUrl: data.checkoutUrl };
+      } catch (err) {
+        return {
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Error de conexión con Shopify.',
+        };
+      }
+    },
+    [cart, products]
+  );
+
   const cartTotals = useMemo(() => calculateCartTotals(cart), [cart]);
 
   return (
@@ -387,6 +544,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         products,
         catalogLoading,
         isSeedPreview,
+        shopifyStatus,
+        shopifyProductsCount,
         refreshCatalog,
         seedInitialCatalog,
         cart,
@@ -399,6 +558,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         updateCartQuantity,
         removeFromCart,
         clearCart,
+        createShopifyCheckout,
       }}
     >
       {children}

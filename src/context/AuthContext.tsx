@@ -21,6 +21,45 @@ import {
 } from '../lib/firebase';
 import type { ShippingAddress, UserProfile } from '../lib/types';
 
+export interface ShopifyCustomerOrder {
+  id: string;
+  name: string;
+  orderNumber: number;
+  processedAt: string;
+  financialStatus: string;
+  fulfillmentStatus: string;
+  statusUrl?: string;
+  totalPrice: { amount: string; currencyCode: string };
+  lineItems: {
+    nodes: Array<{
+      title: string;
+      quantity: number;
+      variant?: {
+        image?: { url: string } | null;
+        price?: { amount: string; currencyCode: string };
+      } | null;
+    }>;
+  };
+}
+
+export interface ShopifyCustomerProfile {
+  id: string;
+  email: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  phone?: string | null;
+  defaultAddress?: {
+    id: string;
+    name?: string | null;
+    address1?: string | null;
+    city?: string | null;
+    zip?: string | null;
+    country?: string | null;
+    phone?: string | null;
+  } | null;
+  orders: { nodes: ShopifyCustomerOrder[] };
+}
+
 interface AuthContextValue {
   user: User | null;
   profile: UserProfile | null;
@@ -34,6 +73,15 @@ interface AuthContextValue {
   signOutUser: () => Promise<void>;
   updateShippingProfile: (name: string, shippingAddress: ShippingAddress) => Promise<void>;
   getIdToken: () => Promise<string | null>;
+  // Shopify Customer Account API (kept strictly in memory, never in localStorage)
+  shopifyCustomer: ShopifyCustomerProfile | null;
+  shopifyCustomerToken: string | null;
+  shopifyCustomerLoading: boolean;
+  shopifySignIn: (email: string, password: string) => Promise<void>;
+  shopifyRegister: (firstName: string, lastName: string, email: string, password: string) => Promise<void>;
+  shopifyRecoverPassword: (email: string) => Promise<void>;
+  shopifySignOut: () => void;
+  refreshShopifyCustomer: (tokenOverride?: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -67,6 +115,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [adminDocExists, setAdminDocExists] = useState(false);
   const [authReady, setAuthReady] = useState(false);
+  // Strictly in-memory Shopify Customer Account token (never persisted to localStorage)
+  const [shopifyCustomerToken, setShopifyCustomerToken] = useState<string | null>(null);
+  const [shopifyCustomer, setShopifyCustomer] = useState<ShopifyCustomerProfile | null>(null);
+  const [shopifyCustomerLoading, setShopifyCustomerLoading] = useState(false);
 
   const syncUserProfile = useCallback(async (firebaseUser: User) => {
     const userPath = `users/${firebaseUser.uid}`;
@@ -212,6 +264,91 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return auth.currentUser.getIdToken();
   };
 
+  const refreshShopifyCustomer = useCallback(
+    async (tokenOverride?: string) => {
+      const activeToken = tokenOverride || shopifyCustomerToken;
+      if (!activeToken) {
+        setShopifyCustomer(null);
+        return;
+      }
+      setShopifyCustomerLoading(true);
+      try {
+        const res = await fetch('/api/shopify/customer/me', {
+          headers: { Authorization: `Bearer ${activeToken}` },
+        });
+        if (!res.ok) {
+          setShopifyCustomerToken(null);
+          setShopifyCustomer(null);
+          return;
+        }
+        const data = (await res.json()) as { customer?: ShopifyCustomerProfile };
+        setShopifyCustomer(data.customer || null);
+      } catch {
+        setShopifyCustomer(null);
+      } finally {
+        setShopifyCustomerLoading(false);
+      }
+    },
+    [shopifyCustomerToken]
+  );
+
+  const shopifySignIn = async (email: string, password: string) => {
+    const res = await fetch('/api/shopify/customer/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim(), password }),
+    });
+    const data = (await res.json()) as { accessToken?: string; message?: string };
+    if (!res.ok || !data.accessToken) {
+      throw new Error(data.message || 'No se pudo iniciar sesión en Shopify.');
+    }
+    setShopifyCustomerToken(data.accessToken);
+    await refreshShopifyCustomer(data.accessToken);
+  };
+
+  const shopifyRegister = async (
+    firstName: string,
+    lastName: string,
+    email: string,
+    password: string
+  ) => {
+    const res = await fetch('/api/shopify/customer/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim(),
+        password,
+      }),
+    });
+    const data = (await res.json()) as { accessToken?: string; message?: string };
+    if (!res.ok) {
+      throw new Error(data.message || 'No se pudo crear la cuenta en Shopify.');
+    }
+    if (data.accessToken) {
+      setShopifyCustomerToken(data.accessToken);
+      await refreshShopifyCustomer(data.accessToken);
+    }
+  };
+
+  const shopifyRecoverPassword = async (email: string) => {
+    const res = await fetch('/api/shopify/customer/recover', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim() }),
+    });
+    const data = (await res.json()) as { sent?: boolean; message?: string };
+    if (!res.ok) {
+      throw new Error(data.message || 'No se pudo enviar el correo de recuperación.');
+    }
+  };
+
+  const shopifySignOut = () => {
+    setShopifyCustomerToken(null);
+    setShopifyCustomer(null);
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -227,6 +364,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signOutUser,
         updateShippingProfile,
         getIdToken,
+        shopifyCustomer,
+        shopifyCustomerToken,
+        shopifyCustomerLoading,
+        shopifySignIn,
+        shopifyRegister,
+        shopifyRecoverPassword,
+        shopifySignOut,
+        refreshShopifyCustomer,
       }}
     >
       {children}

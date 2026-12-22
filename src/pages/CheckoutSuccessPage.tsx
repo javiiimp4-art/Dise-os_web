@@ -95,8 +95,8 @@ export function CheckoutSuccessPage() {
             </h1>
             <p className="text-sm text-white/60 mt-1">
               {stripeStatus?.paymentStatus === 'paid'
-                ? 'Pago confirmado por Stripe. Estamos preparando tu envío en tubo rígido.'
-                : 'Hemos registrado tu pedido correctamente.'}
+                ? 'Pago confirmado. Estamos preparando tu envío en tubo rígido.'
+                : 'Hemos registrado tu pedido correctamente con Shopify.'}
             </p>
           </div>
         </div>

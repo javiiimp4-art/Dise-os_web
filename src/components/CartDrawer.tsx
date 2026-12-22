@@ -47,9 +47,11 @@ export function CartDrawer() {
               Cesta ({cartTotals.itemCount})
             </h2>
             <p className="text-xs text-white/60 mt-0.5">
-              {cartTotals.freeShippingRemaining === 0 && cartTotals.itemCount > 0
-                ? 'Tienes envío gratuito en tubo rígido incluido.'
-                : `Envío gratuito a partir de ${formatEuro(FREE_SHIPPING_THRESHOLD_EUR)}.`}
+              {cartTotals.qualifiesForBulkDiscount
+                ? `20% de descuento aplicado · Ahorras ${formatEuro(cartTotals.discountAmount)}.`
+                : cartTotals.itemCount === 1
+                ? 'Añade 1 póster más para activar un 20% de descuento.'
+                : '20% de descuento al pedir 2 o más pósters.'}
             </p>
           </div>
           <button
@@ -158,6 +160,16 @@ export function CartDrawer() {
         {/* Footer Totals */}
         {cart.length > 0 && (
           <div className="px-6 py-5 border-t border-white/10 bg-[#121216] space-y-4">
+            {!cartTotals.qualifiesForBulkDiscount && (
+              <p
+                data-testid="cart-discount-hint"
+                className="text-xs text-white/80 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2"
+              >
+                Añade {cartTotals.bulkDiscountRemainingQty}{' '}
+                {cartTotals.bulkDiscountRemainingQty === 1 ? 'póster más' : 'pósters más'} y obtén un{' '}
+                <strong className="text-white">20% de descuento</strong> automático.
+              </p>
+            )}
             <div className="space-y-1.5 text-sm">
               <div className="flex items-center justify-between text-white/60">
                 <span>Subtotal</span>
@@ -165,15 +177,32 @@ export function CartDrawer() {
                   {formatEuro(cartTotals.subtotal)}
                 </span>
               </div>
+              {cartTotals.qualifiesForBulkDiscount && (
+                <div
+                  data-testid="cart-discount-row"
+                  className="flex items-center justify-between text-[#7CE0A0]"
+                >
+                  <span>Descuento 2+ pósters (-20%)</span>
+                  <span className="font-num font-medium">
+                    -{formatEuro(cartTotals.discountAmount)}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between text-white/60">
-                <span>Envío protegido</span>
+                <span>
+                  {cartTotals.freeShippingRemaining === 0
+                    ? 'Envío protegido (Gratis)'
+                    : `Envío (gratis desde ${formatEuro(FREE_SHIPPING_THRESHOLD_EUR)})`}
+                </span>
                 <span className="font-num text-white">
                   {cartTotals.shippingCost === 0 ? 'Gratis' : formatEuro(cartTotals.shippingCost)}
                 </span>
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-white/10 font-semibold text-base text-white">
-                <span>Total</span>
-                <span className="font-num">{formatEuro(cartTotals.total)}</span>
+                <span>Total estimado</span>
+                <span data-testid="cart-total-amount" className="font-num">
+                  {formatEuro(cartTotals.total)}
+                </span>
               </div>
             </div>
 

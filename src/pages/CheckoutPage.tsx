@@ -1,61 +1,24 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { doc, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
-import { Lock } from 'lucide-react';
+import { ExternalLink, Lock, ShieldCheck, Truck } from 'lucide-react';
 import { SRA3PosterFrame } from '../components/SRA3PosterFrame';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { usePageMeta } from '../lib/seo';
-import {
-  formatEuro,
-  generateOrderNumber,
-  validateShippingAddress,
-} from '../lib/storeUtils';
-import type { ShippingAddress } from '../lib/types';
-
-const DARK_INPUT_CLS =
-  'w-full h-11 px-3.5 rounded-xl text-sm bg-[#141418] text-white placeholder:text-white/35 border border-white/15 focus:outline-none focus:border-white/50';
+import { formatEuro, FREE_SHIPPING_THRESHOLD_EUR } from '../lib/storeUtils';
 
 export function CheckoutPage() {
-  const { user, profile, authReady, signInWithGoogle, getIdToken, updateShippingProfile } =
-    useAuth();
-  const { cart, cartTotals } = useStore();
+  const { user, shopifyCustomer, shopifyCustomerToken } = useAuth();
+  const { cart, cartTotals, shopifyStatus, createShopifyCheckout } = useStore();
 
   usePageMeta({
     title: 'Checkout — @javii.designs',
-    description: 'Revisa tu cesta, introduce tu dirección de envío y paga de forma segura con Stripe.',
+    description: 'Revisa tu cesta, aplica el 20% de descuento en 2+ pósters y finaliza pago y envío en Shopify.',
   });
 
-  const [address, setAddress] = useState<ShippingAddress>({
-    fullName: '',
-    line1: '',
-    city: '',
-    postalCode: '',
-    country: 'España',
-    phone: '',
-  });
-  const [errors, setErrors] = useState<Partial<Record<keyof ShippingAddress, string>>>({});
+  const [email, setEmail] = useState(shopifyCustomer?.email || user?.email || '');
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
-
-  useEffect(() => {
-    if (profile?.shippingAddress) {
-      setAddress({
-        fullName: profile.shippingAddress.fullName || '',
-        line1: profile.shippingAddress.line1 || '',
-        city: profile.shippingAddress.city || '',
-        postalCode: profile.shippingAddress.postalCode || '',
-        country: profile.shippingAddress.country || 'España',
-        phone: profile.shippingAddress.phone || '',
-      });
-    } else if (user?.displayName) {
-      setAddress((prev) => ({
-        ...prev,
-        fullName: prev.fullName || user.displayName || '',
-      }));
-    }
-  }, [profile, user]);
 
   if (cart.length === 0) {
     return (
@@ -78,327 +41,144 @@ export function CheckoutPage() {
     );
   }
 
-  const handleCheckout = async (e: React.FormEvent) => {
+  const handleShopifyCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
-
-    if (!user) {
-      setSubmitError('Inicia sesión para completar tu compra.');
-      return;
-    }
-    if (!user.emailVerified) {
-      setSubmitError(
-        'Debes verificar tu correo electrónico antes de finalizar el pedido. Revisa tu cuenta.'
-      );
-      return;
-    }
-
-    const validation = validateShippingAddress(address);
-    if (!validation.valid) {
-      setErrors(validation.errors);
-      return;
-    }
-    setErrors({});
     setProcessing(true);
 
-    const cleanAddress: ShippingAddress = {
-      fullName: address.fullName.trim(),
-      line1: address.line1.trim(),
-      city: address.city.trim(),
-      postalCode: address.postalCode.trim(),
-      country: address.country.trim(),
-      phone: address.phone?.trim() || '',
-    };
-
     try {
-      await updateShippingProfile(cleanAddress.fullName, cleanAddress);
-
-      const orderRef = doc(db, 'orders', `${Date.now()}_${user.uid.slice(0, 8)}`);
-      const orderNumber = generateOrderNumber();
-
-      const batch = writeBatch(db);
-      batch.set(orderRef, {
-        orderNumber,
-        userId: user.uid,
-        customerEmail: user.email || '',
-        customerName: cleanAddress.fullName,
-        status: 'Pendiente',
-        paymentStatus: 'pending',
-        subtotal: cartTotals.subtotal,
-        shippingCost: cartTotals.shippingCost,
-        total: cartTotals.total,
-        itemCount: cartTotals.itemCount,
-        shippingAddress: cleanAddress,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+      const result = await createShopifyCheckout({
+        email: (email || shopifyCustomer?.email || user?.email || '').trim() || undefined,
+        customerAccessToken: shopifyCustomerToken || undefined,
       });
 
-      cart.forEach((item, index) => {
-        const itemRef = doc(db, 'orders', orderRef.id, 'items', `item_${index}_${item.productId}`);
-        batch.set(itemRef, {
-          orderId: orderRef.id,
-          productId: item.productId,
-          productName: item.name,
-          productSlug: item.slug,
-          artistName: item.artistName,
-          artistSlug: item.artistSlug,
-          image: item.image,
-          size: item.size,
-          quantity: item.quantity,
-          price: item.price,
-        });
-      });
-
-      try {
-        await batch.commit();
-      } catch (err) {
-        handleFirestoreError(err, OperationType.CREATE, `orders/${orderRef.id}`);
-      }
-
-      const token = await getIdToken();
-
-      // Send order notification email (best-effort, non-blocking)
-      try {
-        await fetch('/api/orders/notify', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            orderId: orderRef.id,
-            orderNumber,
-            customerName: cleanAddress.fullName,
-            customerEmail: user.email || '',
-            shippingAddress: cleanAddress,
-            items: cart.map((item) => ({
-              productId: item.productId,
-              name: item.name,
-              artistName: item.artistName,
-              size: item.size,
-              price: item.price,
-              quantity: item.quantity,
-            })),
-            subtotal: cartTotals.subtotal,
-            shippingCost: cartTotals.shippingCost,
-            total: cartTotals.total,
-            paymentStatus: 'Pendiente',
-          }),
-        });
-      } catch {
-        // Notification errors must not block order creation or Stripe checkout
-      }
-
-      const response = await fetch('/api/checkout/create-session', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          orderId: orderRef.id,
-          orderNumber,
-          shippingCost: cartTotals.shippingCost,
-          items: cart.map((item) => ({
-            productId: item.productId,
-            name: item.name,
-            size: item.size,
-            price: item.price,
-            quantity: item.quantity,
-          })),
-        }),
-      });
-
-      const payload = (await response.json()) as {
-        url?: string;
-        sessionId?: string;
-        error?: string;
-        message?: string;
-      };
-
-      if (!response.ok || !payload.url) {
+      if (result.error || !result.checkoutUrl) {
         setSubmitError(
-          payload.message ||
-            'No se pudo iniciar la pasarela de pago Stripe. Tu pedido quedó registrado como Pendiente.'
+          result.error || 'No se pudo iniciar el checkout en Shopify.'
         );
         setProcessing(false);
         return;
       }
 
-      if (payload.sessionId) {
-        await updateDoc(orderRef, {
-          stripeSessionId: payload.sessionId,
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      window.location.assign(payload.url);
+      window.location.assign(result.checkoutUrl);
     } catch (err) {
       setSubmitError(
-        err instanceof Error ? err.message : 'Ha ocurrido un error al procesar el checkout.'
+        err instanceof Error
+          ? err.message
+          : 'Ha ocurrido un error al conectar con Shopify Checkout.'
       );
       setProcessing(false);
     }
   };
 
+  const shopifyReady = Boolean(shopifyStatus?.configured);
+
   return (
     <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 pt-24 pb-16 sm:pb-20 text-[#F5F5F4]">
-      <div className="border-b border-white/10 pb-6 mb-10 flex items-baseline justify-between gap-4">
+      <div className="border-b border-white/10 pb-6 mb-10 flex flex-col sm:flex-row sm:items-baseline justify-between gap-3">
         <h1 className="font-display text-3xl font-semibold tracking-tight text-white">
           Finalizar pedido
         </h1>
         <span className="inline-flex items-center gap-1.5 text-xs text-white/60">
           <Lock className="w-3.5 h-3.5" />
-          <span>Pago seguro mediante Stripe</span>
+          <span>Pago y envío gestionados por Shopify</span>
         </span>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-        {/* Left: Auth Gate + Shipping Form */}
-        <div className="lg:col-span-7 space-y-8">
-          {authReady && !user && (
-            <div className="rounded-2xl border border-white/10 bg-[#0E0E11] p-6 space-y-4">
-              <h2 className="font-display text-lg font-semibold text-white">
-                Inicia sesión para continuar
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+        {/* Left: Shopify Checkout Panel */}
+        <div className="lg:col-span-7 space-y-6">
+          <div className="rounded-2xl border border-white/10 bg-[#0E0E11] p-6 sm:p-8 space-y-6">
+            <div className="space-y-1.5">
+              <h2 className="font-display text-xl font-semibold text-white">
+                Checkout seguro en Shopify
               </h2>
-              <p className="text-sm text-white/60">
-                Necesitamos asociar tu pedido a una cuenta para enviarte el seguimiento y guardar tu historial.
+              <p className="text-sm text-white/65 leading-relaxed">
+                En el siguiente paso introducirás tu dirección de envío, elegirás la tarifa de transporte y realizarás el pago de forma segura en la pasarela oficial de Shopify.
               </p>
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => void signInWithGoogle()}
-                  className="px-5 py-2.5 rounded-xl text-sm font-semibold bg-white text-[#0A0A0A] hover:bg-white/90 transition-colors"
-                >
-                  Continuar con Google
-                </button>
-                <Link
-                  to="/cuenta"
-                  className="px-5 py-2.5 rounded-xl text-sm font-medium border border-white/20 text-white hover:border-white transition-colors"
-                >
-                  Usar email y contraseña
-                </Link>
-              </div>
             </div>
-          )}
 
-          <form onSubmit={handleCheckout} className="space-y-6">
-            <h2 className="font-display text-xl font-semibold text-white">
-              Dirección de envío
-            </h2>
-
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <label htmlFor="chk-fullname" className="block text-xs font-medium text-white/80">
-                  Nombre y apellidos *
-                </label>
-                <input
-                  id="chk-fullname"
-                  type="text"
-                  required
-                  value={address.fullName}
-                  onChange={(e) => setAddress({ ...address, fullName: e.target.value })}
-                  className={DARK_INPUT_CLS}
-                />
-                {errors.fullName && <p className="text-xs text-[#FF8A7A]">{errors.fullName}</p>}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-white/75">
+              <div className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.02] p-3.5">
+                <Truck className="w-4 h-4 text-white shrink-0 mt-0.5" strokeWidth={1.75} />
+                <span>
+                  Envío protegido en tubo rígido. Gratis a partir de{' '}
+                  {formatEuro(FREE_SHIPPING_THRESHOLD_EUR)}.
+                </span>
               </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="chk-line1" className="block text-xs font-medium text-white/80">
-                  Calle, número, piso / puerta *
-                </label>
-                <input
-                  id="chk-line1"
-                  type="text"
-                  required
-                  value={address.line1}
-                  onChange={(e) => setAddress({ ...address, line1: e.target.value })}
-                  className={DARK_INPUT_CLS}
-                />
-                {errors.line1 && <p className="text-xs text-[#FF8A7A]">{errors.line1}</p>}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="chk-city" className="block text-xs font-medium text-white/80">
-                    Ciudad *
-                  </label>
-                  <input
-                    id="chk-city"
-                    type="text"
-                    required
-                    value={address.city}
-                    onChange={(e) => setAddress({ ...address, city: e.target.value })}
-                    className={DARK_INPUT_CLS}
-                  />
-                  {errors.city && <p className="text-xs text-[#FF8A7A]">{errors.city}</p>}
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="chk-cp" className="block text-xs font-medium text-white/80">
-                    Código postal *
-                  </label>
-                  <input
-                    id="chk-cp"
-                    type="text"
-                    required
-                    value={address.postalCode}
-                    onChange={(e) => setAddress({ ...address, postalCode: e.target.value })}
-                    className={DARK_INPUT_CLS}
-                  />
-                  {errors.postalCode && (
-                    <p className="text-xs text-[#FF8A7A]">{errors.postalCode}</p>
-                  )}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="chk-country" className="block text-xs font-medium text-white/80">
-                    País *
-                  </label>
-                  <input
-                    id="chk-country"
-                    type="text"
-                    required
-                    value={address.country}
-                    onChange={(e) => setAddress({ ...address, country: e.target.value })}
-                    className={DARK_INPUT_CLS}
-                  />
-                  {errors.country && <p className="text-xs text-[#FF8A7A]">{errors.country}</p>}
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="chk-phone" className="block text-xs font-medium text-white/80">
-                    Teléfono de contacto
-                  </label>
-                  <input
-                    id="chk-phone"
-                    type="tel"
-                    value={address.phone || ''}
-                    onChange={(e) => setAddress({ ...address, phone: e.target.value })}
-                    className={DARK_INPUT_CLS}
-                  />
-                </div>
+              <div className="flex items-start gap-2.5 rounded-xl border border-white/10 bg-white/[0.02] p-3.5">
+                <ShieldCheck className="w-4 h-4 text-white shrink-0 mt-0.5" strokeWidth={1.75} />
+                <span>
+                  Seguimiento de pedido, facturas y devoluciones en tu cuenta de Shopify.
+                </span>
               </div>
             </div>
 
-            {submitError && (
-              <div className="rounded-xl border border-[#D9381E]/40 bg-[#D9381E]/15 p-4 text-sm text-white">
-                {submitError}
+            {!shopifyReady && shopifyStatus !== null && (
+              <div
+                data-testid="shopify-setup-notice"
+                className="rounded-xl border border-amber-400/30 bg-amber-400/10 p-4 text-xs sm:text-sm text-white/90 space-y-1.5"
+              >
+                <p className="font-semibold text-white">
+                  Conexión con Shopify pendiente de configurar
+                </p>
+                <p className="text-white/75">
+                  Añade las variables <code className="font-mono text-white">SHOPIFY_STORE_DOMAIN</code> y{' '}
+                  <code className="font-mono text-white">SHOPIFY_STOREFRONT_PRIVATE_TOKEN</code> (o{' '}
+                  <code className="font-mono text-white">SHOPIFY_STOREFRONT_PUBLIC_TOKEN</code>) en el entorno del servidor para activar los pagos y envíos reales con Shopify.
+                </p>
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={processing || !user}
-              className="w-full h-12 px-6 rounded-xl bg-white text-[#0A0A0A] text-sm font-semibold hover:bg-white/90 disabled:opacity-45 transition-colors"
-            >
-              {processing
-                ? 'Conectando con Stripe Checkout...'
-                : `Pagar ${formatEuro(cartTotals.total)} con Stripe`}
-            </button>
-          </form>
+            <form onSubmit={handleShopifyCheckout} className="space-y-4">
+              <div className="space-y-1.5">
+                <label htmlFor="chk-email" className="block text-xs font-medium text-white/80">
+                  Correo electrónico (opcional para agilizar el checkout)
+                </label>
+                <input
+                  id="chk-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="tu@email.com"
+                  className="w-full h-11 px-3.5 rounded-xl text-sm bg-[#141418] text-white placeholder:text-white/35 border border-white/15 focus:outline-none focus:border-white/50"
+                />
+              </div>
+
+              {submitError && (
+                <div
+                  data-testid="checkout-error"
+                  className="rounded-xl border border-[#D9381E]/40 bg-[#D9381E]/15 p-4 text-sm text-white"
+                >
+                  {submitError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={processing}
+                data-testid="shopify-checkout-button"
+                className="w-full h-12 px-6 rounded-xl bg-white text-[#0A0A0A] text-sm font-semibold hover:bg-white/90 disabled:opacity-45 transition-colors inline-flex items-center justify-center gap-2"
+              >
+                <span>
+                  {processing
+                    ? 'Creando pedido en Shopify...'
+                    : `Ir al pago en Shopify · ${formatEuro(cartTotals.total)}`}
+                </span>
+                {!processing && <ExternalLink className="w-4 h-4" />}
+              </button>
+            </form>
+
+            {!shopifyCustomer && (
+              <p className="text-xs text-white/55">
+                ¿Ya tienes cuenta?{' '}
+                <Link to="/cuenta" className="text-white underline underline-offset-4 hover:text-white/80">
+                  Inicia sesión en Mi cuenta
+                </Link>{' '}
+                para asociar tus pedidos automáticamente.
+              </p>
+            )}
+          </div>
         </div>
 
         {/* Right: Order Summary */}
@@ -407,9 +187,31 @@ export function CheckoutPage() {
             Resumen del pedido
           </h2>
 
+          {cartTotals.qualifiesForBulkDiscount ? (
+            <div
+              data-testid="checkout-discount-banner"
+              className="rounded-xl border border-[#7CE0A0]/30 bg-[#7CE0A0]/10 px-3.5 py-2.5 text-xs text-[#A5F0BE]"
+            >
+              <strong>20% de descuento aplicado</strong> por pedir {cartTotals.itemCount} pósters. Ahorras{' '}
+              <span className="font-num font-semibold">{formatEuro(cartTotals.discountAmount)}</span>.
+            </div>
+          ) : (
+            <div
+              data-testid="checkout-discount-banner"
+              className="rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-xs text-white/80"
+            >
+              Añade {cartTotals.bulkDiscountRemainingQty}{' '}
+              {cartTotals.bulkDiscountRemainingQty === 1 ? 'póster más' : 'pósters más'} y consigue un{' '}
+              <strong className="text-white">20% de descuento automático</strong>.
+            </div>
+          )}
+
           <ul className="divide-y divide-white/10">
             {cart.map((item) => (
-              <li key={`${item.productId}::${item.size}`} className="py-4 first:pt-0 flex items-center gap-4">
+              <li
+                key={`${item.productId}::${item.size}`}
+                className="py-4 first:pt-0 flex items-center gap-4"
+              >
                 <div className="w-14 shrink-0">
                   <SRA3PosterFrame
                     src={item.image}
@@ -439,19 +241,31 @@ export function CheckoutPage() {
                 {formatEuro(cartTotals.subtotal)}
               </span>
             </div>
+            {cartTotals.qualifiesForBulkDiscount && (
+              <div className="flex justify-between text-[#7CE0A0]">
+                <span>Descuento 2+ pósters (-20%)</span>
+                <span className="font-num font-medium">
+                  -{formatEuro(cartTotals.discountAmount)}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between text-white/60">
-              <span>Envío en tubo rígido</span>
+              <span>Envío estimado en tubo rígido</span>
               <span className="font-num text-white">
                 {cartTotals.shippingCost === 0 ? 'Gratis' : formatEuro(cartTotals.shippingCost)}
               </span>
             </div>
             <div className="flex justify-between pt-3 border-t border-white/10 text-base font-semibold text-white">
-              <span>Total</span>
+              <span>Total estimado</span>
               <span className="font-num">{formatEuro(cartTotals.total)}</span>
             </div>
+            <p className="text-[11px] text-white/45 pt-1">
+              El envío final y el descuento automático del 20% se confirman en la pantalla de pago de Shopify.
+            </p>
           </div>
         </aside>
       </div>
     </main>
   );
 }
+

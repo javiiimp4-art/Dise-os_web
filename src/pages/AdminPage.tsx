@@ -12,7 +12,7 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
-import { Pencil, Plus, Trash2, Upload } from 'lucide-react';
+import { Download, Pencil, Plus, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { SRA3PosterFrame } from '../components/SRA3PosterFrame';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
@@ -67,11 +67,17 @@ export function AdminPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [syncingShopify, setSyncingShopify] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [envStatus, setEnvStatus] = useState<{
     stripeConfigured: boolean;
     webhookConfigured: boolean;
     blobConfigured: boolean;
     emailConfigured?: boolean;
+    shopifyConfigured?: boolean;
+    shopifyAdminConfigured?: boolean;
+    shopifyWebhookConfigured?: boolean;
+    shopifyStoreDomain?: string;
   } | null>(null);
 
   // Product Form State
@@ -435,6 +441,86 @@ export function AdminPage() {
     }
   };
 
+  const handleSyncToShopify = async () => {
+    setFeedback(null);
+    setSyncingShopify(true);
+    try {
+      const token = await getIdToken();
+      const sourceList = isSeedPreview ? products : adminProducts;
+      const res = await fetch('/api/shopify/sync-products', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ products: sourceList }),
+      });
+      const data = (await res.json()) as {
+        syncedCount?: number;
+        errorCount?: number;
+        message?: string;
+      };
+      if (!res.ok) {
+        setFeedback(
+          data.message || 'No se pudo sincronizar el catálogo con Shopify.'
+        );
+        return;
+      }
+      setFeedback(
+        `Sincronización con Shopify completada: ${data.syncedCount ?? 0} productos actualizados` +
+          ((data.errorCount ?? 0) > 0 ? `, ${data.errorCount} con error.` : '.')
+      );
+      await refreshCatalog(true);
+    } catch (err) {
+      setFeedback(
+        err instanceof Error
+          ? err.message
+          : 'Error al conectar con la API de sincronización de Shopify.'
+      );
+    } finally {
+      setSyncingShopify(false);
+    }
+  };
+
+  const handleExportShopifyCsv = async () => {
+    setFeedback(null);
+    setExportingCsv(true);
+    try {
+      const token = await getIdToken();
+      const sourceList = isSeedPreview ? products : adminProducts;
+      const res = await fetch('/api/shopify/export-csv', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ products: sourceList }),
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { message?: string };
+        setFeedback(errData.message || 'No se pudo exportar el CSV de Shopify.');
+        return;
+      }
+      const csvText = await res.text();
+      const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'shopify-posters.csv';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      setFeedback('CSV para Shopify descargado correctamente (shopify-posters.csv).');
+    } catch (err) {
+      setFeedback(
+        err instanceof Error ? err.message : 'Error generando el CSV.'
+      );
+    } finally {
+      setExportingCsv(false);
+    }
+  };
+
   if (!authReady) {
     return (
       <main className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-10 pt-28 pb-16">
@@ -514,21 +600,66 @@ export function AdminPage() {
         {envStatus && (
           <div className="text-xs text-white/60 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>
-              Stripe: <strong className="text-white">{envStatus.stripeConfigured ? 'Activo' : 'Sin STRIPE_SECRET_KEY'}</strong>
+              Shopify Storefront:{' '}
+              <strong className="text-white">
+                {envStatus.shopifyConfigured ? envStatus.shopifyStoreDomain || 'Activo' : 'Pendiente'}
+              </strong>
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              Almacenamiento: <strong className="text-white">{envStatus.blobConfigured ? 'Vercel Blob' : 'Local (/uploads)'}</strong>
+              Shopify Admin:{' '}
+              <strong className="text-white">
+                {envStatus.shopifyAdminConfigured ? 'Activo' : 'Pendiente'}
+              </strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              Almacenamiento:{' '}
+              <strong className="text-white">
+                {envStatus.blobConfigured ? 'Vercel Blob' : 'Local (/uploads)'}
+              </strong>
             </span>
             <span aria-hidden="true">·</span>
             <span>
               Email pedidos:{' '}
               <strong className="text-white">
-                {envStatus.emailConfigured ? 'Activo' : 'Pendiente de SMTP o Resend'}
+                {envStatus.emailConfigured ? 'Activo' : 'Pendiente'}
               </strong>
             </span>
           </div>
         )}
+      </div>
+
+      {/* Shopify Catalog Sync & Export Controls */}
+      <div className="rounded-2xl border border-white/15 bg-[#0E0E11] p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-sm font-semibold text-white">
+            Sincronización de productos con Shopify
+          </p>
+          <p className="text-xs text-white/60">
+            Envía todos los pósters publicados a Shopify o descarga el CSV oficial listo para importar en tu panel de Shopify.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            disabled={syncingShopify}
+            onClick={() => void handleSyncToShopify()}
+            className="h-10 px-4 rounded-xl text-xs font-semibold bg-white text-[#0A0A0A] hover:bg-white/90 disabled:opacity-50 transition-colors inline-flex items-center gap-2"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncingShopify ? 'animate-spin' : ''}`} />
+            <span>{syncingShopify ? 'Sincronizando...' : 'Sincronizar con Shopify'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={exportingCsv}
+            onClick={() => void handleExportShopifyCsv()}
+            className="h-10 px-4 rounded-xl text-xs font-medium border border-white/20 text-white hover:border-white disabled:opacity-50 transition-colors inline-flex items-center gap-2"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{exportingCsv ? 'Exportando...' : 'Exportar CSV Shopify'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Seed / Sync Banner if Firestore not yet initialized or missing new seed posters */}
@@ -890,6 +1021,9 @@ export function AdminPage() {
                       {product.stock}
                     </span>{' '}
                     · {product.available ? 'Activo' : 'Oculto'}
+                    {products.some((p) => p.slug === product.slug && p.shopifyVariantId) && (
+                      <span className="text-[#7CE0A0] ml-1.5">· En Shopify</span>
+                    )}
                   </p>
                 </div>
 

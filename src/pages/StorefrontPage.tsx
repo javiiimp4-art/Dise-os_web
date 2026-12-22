@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronDown, SlidersHorizontal, Tag } from 'lucide-react';
 import { PosterCard } from '../components/PosterCard';
 import { PosterDetailModal } from '../components/PosterDetailModal';
 import { PosterRingHero } from '../components/PosterRingHero';
@@ -104,7 +104,7 @@ export function StorefrontPage({
       >
 
         <div
-          className={`relative z-10 max-w-[1280px] mx-auto px-5 sm:px-8 lg:px-12 ${
+          className={`relative z-10 max-w-[1280px] mx-auto px-4 sm:px-8 lg:px-12 ${
             showHero && !activeArtist ? 'pt-28 sm:pt-36' : 'pt-24 sm:pt-28'
           } pb-20`}
         >
@@ -194,34 +194,14 @@ export function StorefrontPage({
                 )}
               </div>
 
-              <div className="flex items-center gap-3 w-full sm:w-auto">
-                <div className="relative flex-1 lg:w-64">
-                  <label htmlFor="catalog-inline-search" className="sr-only">
-                    Buscar en el catálogo
-                  </label>
-                  <Search
-                    className="w-4 h-4 text-white/45 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                    strokeWidth={1.75}
-                  />
-                  <input
-                    id="catalog-inline-search"
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => onSearchChange(e.target.value)}
-                    placeholder="Buscar póster o artista..."
-                    className="w-full h-10 pl-10 pr-8 rounded-xl text-sm bg-black/35 border border-white/12 text-white placeholder:text-white/40 focus:outline-none focus:border-white/40 transition-colors"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => onSearchChange('')}
-                      aria-label="Borrar búsqueda"
-                      className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg flex items-center justify-center text-white/60 hover:text-white hover:bg-white/10"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+              <div
+                data-testid="catalog-discount-notice"
+                className="inline-flex items-center gap-2 text-xs sm:text-sm text-white/85 border border-white/15 bg-white/[0.04] rounded-xl px-3.5 py-2 self-start sm:self-auto"
+              >
+                <Tag className="w-3.5 h-3.5 text-white shrink-0" strokeWidth={1.75} />
+                <span>
+                  <strong className="font-semibold text-white">20% de descuento</strong> al pedir 2 o más pósters
+                </span>
               </div>
             </div>
 
@@ -252,9 +232,9 @@ export function StorefrontPage({
           {catalogLoading ? (
             <div
               aria-label="Cargando pósters"
-              className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-10 lg:gap-x-14 gap-y-14 sm:gap-y-20"
+              className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-8 sm:gap-x-10 sm:gap-y-14 lg:gap-x-14 lg:gap-y-20"
             >
-              {Array.from({ length: 3 }).map((_, i) => (
+              {Array.from({ length: 4 }).map((_, i) => (
                 <div
                   key={i}
                   className="w-full aspect-[32/45] rounded-[2px] bg-white/[0.04] animate-pulse"
@@ -299,7 +279,7 @@ export function StorefrontPage({
             <>
               <div
                 data-testid="poster-grid"
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-10 lg:gap-x-14 gap-y-14 sm:gap-y-20"
+                className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-8 sm:gap-x-10 sm:gap-y-14 lg:gap-x-14 lg:gap-y-20"
               >
                 {visibleProducts.map((product, index) => (
                   <PosterCard

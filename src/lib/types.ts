@@ -36,6 +36,9 @@ export interface Product {
   size: string;
   stock: number;
   available: boolean;
+  shopifyProductId?: string;
+  shopifyVariantId?: string;
+  shopifyHandle?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -70,6 +73,7 @@ export interface CartItem {
   price: number;
   quantity: number;
   stock: number;
+  shopifyVariantId?: string;
 }
 
 export interface OrderItem {

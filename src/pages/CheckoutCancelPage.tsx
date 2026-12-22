@@ -14,7 +14,7 @@ export function CheckoutCancelPage() {
         Pago cancelado
       </h1>
       <p className="text-sm text-white/60 max-w-md mx-auto leading-relaxed">
-        No se ha realizado ningún cargo. Los pósters de tu cesta siguen guardados por si quieres intentarlo de nuevo.
+        No se ha realizado ningún cargo. Los pósters de tu cesta siguen guardados por si quieres retomar la compra en Shopify.
       </p>
       <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
         <Link
