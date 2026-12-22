@@ -10,24 +10,25 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import {
+  clearLegacyCartStorage,
+  clearUserCartStorage,
+  isValidCartGid,
+  isValidVariantGid,
+  loadUserCart,
+  loadUserShopifyCartId,
+  mergeCartItems,
+  resolveUserCartKey,
+  saveUserCart,
+  saveUserShopifyCartId,
+} from '../lib/cartStorage';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { INITIAL_ARTISTS, INITIAL_PRODUCTS } from '../lib/seedData';
 import { calculateCartTotals, canAddToCart, findCartItemIndex, type CartTotals } from '../lib/storeUtils';
 import type { Artist, CartItem, Product } from '../lib/types';
+import { useAuth } from './AuthContext';
 
-const CART_STORAGE_KEY = 'edicion_sra3_cart_v1';
-const SHOPIFY_CART_ID_KEY = 'j2_shopify_cart_id_v1';
-const SHOPIFY_VARIANT_GID_RE = /^gid:\/\/shopify\/ProductVariant\/\d+$/;
-const SHOPIFY_CART_GID_RE = /^gid:\/\/shopify\/Cart\/[^\s]+$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function isValidVariantGid(id: unknown): id is string {
-  return typeof id === 'string' && SHOPIFY_VARIANT_GID_RE.test(id.trim());
-}
-
-function isValidCartGid(id: unknown): id is string {
-  return typeof id === 'string' && SHOPIFY_CART_GID_RE.test(id.trim());
-}
 
 function normalizeLookupKey(value: string): string {
   return value
@@ -38,30 +39,11 @@ function normalizeLookupKey(value: string): string {
     .trim();
 }
 
-function loadStoredShopifyCartId(): string {
+function getBrowserLocalStorage(): Storage | null {
   try {
-    const raw = localStorage.getItem(SHOPIFY_CART_ID_KEY);
-    if (!raw) return '';
-    const trimmed = raw.trim();
-    if (!isValidCartGid(trimmed)) {
-      localStorage.removeItem(SHOPIFY_CART_ID_KEY);
-      return '';
-    }
-    return trimmed;
+    return typeof window !== 'undefined' ? window.localStorage : null;
   } catch {
-    return '';
-  }
-}
-
-function saveStoredShopifyCartId(cartId: string): void {
-  try {
-    if (isValidCartGid(cartId)) {
-      localStorage.setItem(SHOPIFY_CART_ID_KEY, cartId.trim());
-    } else {
-      localStorage.removeItem(SHOPIFY_CART_ID_KEY);
-    }
-  } catch {
-    // Ignore storage quota issues
+    return null;
   }
 }
 
@@ -127,43 +109,18 @@ interface StoreContextValue {
 
 const StoreContext = createContext<StoreContextValue | null>(null);
 
-function loadStoredCart(): CartItem[] {
-  try {
-    const raw = localStorage.getItem(CART_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      localStorage.removeItem(CART_STORAGE_KEY);
-      return [];
-    }
-    return parsed
-      .filter(
-        (item) =>
-          item &&
-          typeof item.productId === 'string' &&
-          typeof item.name === 'string' &&
-          typeof item.price === 'number' &&
-          typeof item.quantity === 'number' &&
-          item.quantity > 0
-      )
-      .map((item) => {
-        // Strip legacy/invalid Shopify variant IDs so they re-resolve from live Shopify catalog
-        if (item.shopifyVariantId && !isValidVariantGid(item.shopifyVariantId)) {
-          return { ...item, shopifyVariantId: undefined };
-        }
-        return item;
-      });
-  } catch {
-    try {
-      localStorage.removeItem(CART_STORAGE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-    return [];
-  }
-}
-
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const { user, authReady, shopifyCustomer } = useAuth();
+  const userCartKey = useMemo(
+    () =>
+      resolveUserCartKey({
+        firebaseUid: user?.uid,
+        shopifyCustomerId: shopifyCustomer?.id,
+        shopifyEmail: shopifyCustomer?.email,
+      }),
+    [user?.uid, shopifyCustomer?.id, shopifyCustomer?.email]
+  );
+
   const randomRankRef = useRef<Map<string, number>>(new Map());
   const sortRandomly = useCallback((list: Product[]): Product[] => {
     const ranks = randomRankRef.current;
@@ -186,17 +143,71 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [shopifyStatus, setShopifyStatus] = useState<ShopifyStatus | null>(null);
   const [shopifyProductsCount, setShopifyProductsCount] = useState(0);
 
-  const [cart, setCart] = useState<CartItem[]>(loadStoredCart);
+  // Cart starts strictly empty in memory so guests never inherit persisted carts
+  const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [cartNotice, setCartNotice] = useState<string | null>(null);
 
+  const cartRef = useRef<CartItem[]>(cart);
+  cartRef.current = cart;
+  const prevUserKeyRef = useRef<string | null>(null);
+  const hydratedUserKeyRef = useRef<string | null>(null);
+
+  // Always wipe legacy global cart keys on boot
   useEffect(() => {
-    try {
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
-    } catch {
-      // Ignore storage quota issues
+    clearLegacyCartStorage(getBrowserLocalStorage());
+  }, []);
+
+  // Coordinate auth state transitions: guest cleanup, login merge, account switch, logout wipe
+  useEffect(() => {
+    if (!authReady) return;
+    const storage = getBrowserLocalStorage();
+    const prevKey = prevUserKeyRef.current;
+
+    if (prevKey === null && userCartKey !== null) {
+      // Returning signed-in user on reload OR guest just signed in -> load & merge guest items
+      const saved = loadUserCart(storage, userCartKey);
+      const merged = mergeCartItems(saved, cartRef.current);
+      prevUserKeyRef.current = userCartKey;
+      hydratedUserKeyRef.current = userCartKey;
+      setCart(merged);
+      saveUserCart(storage, userCartKey, merged);
+      return;
     }
-  }, [cart]);
+
+    if (prevKey !== null && userCartKey === null) {
+      // Explicit logout -> clear in-memory cart and delete saved cart + Shopify cartId
+      prevUserKeyRef.current = null;
+      hydratedUserKeyRef.current = null;
+      clearUserCartStorage(storage, prevKey);
+      setCart([]);
+      return;
+    }
+
+    if (prevKey !== null && userCartKey !== null && prevKey !== userCartKey) {
+      // Switched account -> load the new user's saved cart without leaking previous user's items
+      const saved = loadUserCart(storage, userCartKey);
+      prevUserKeyRef.current = userCartKey;
+      hydratedUserKeyRef.current = userCartKey;
+      clearLegacyCartStorage(storage);
+      setCart(saved);
+      return;
+    }
+
+    if (userCartKey === null) {
+      // Confirmed guest session -> ensure no legacy cart or cartId lingers in localStorage
+      clearLegacyCartStorage(storage);
+      hydratedUserKeyRef.current = null;
+    }
+  }, [authReady, userCartKey]);
+
+  // Persist cart ONLY when authenticated and hydrated for the active user
+  useEffect(() => {
+    if (!authReady || !userCartKey || hydratedUserKeyRef.current !== userCartKey) {
+      return;
+    }
+    saveUserCart(getBrowserLocalStorage(), userCartKey, cart);
+  }, [cart, authReady, userCartKey]);
 
   useEffect(() => {
     if (!cartNotice) return;
@@ -573,16 +584,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = useCallback(() => {
     setCart([]);
-    saveStoredShopifyCartId('');
-  }, []);
+    clearUserCartStorage(getBrowserLocalStorage(), userCartKey);
+  }, [userCartKey]);
 
   const createShopifyCheckout = useCallback(
     async (opts?: {
       email?: string;
       customerAccessToken?: string;
     }): Promise<{ checkoutUrl?: string; error?: string }> => {
-      // Ensure stale/invalid stored cartId is purged before creating a fresh checkout
-      loadStoredShopifyCartId();
+      const storage = getBrowserLocalStorage();
+      // Ensure stale/invalid stored cartId (or legacy guest key) is purged before creating a fresh checkout
+      loadUserShopifyCartId(storage, userCartKey);
 
       const lines = cart.map((item) => {
         const catalogMatch = products.find(
@@ -626,7 +638,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }>(res);
 
         if (!res.ok || !data?.checkoutUrl) {
-          saveStoredShopifyCartId('');
+          saveUserShopifyCartId(storage, userCartKey, '');
           return {
             error:
               data?.message ||
@@ -634,8 +646,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        if (isValidCartGid(data.cartId)) {
-          saveStoredShopifyCartId(data.cartId);
+        // Only persist Shopify cartId for signed-in users
+        if (userCartKey && isValidCartGid(data.cartId)) {
+          saveUserShopifyCartId(storage, userCartKey, data.cartId);
+        } else {
+          clearLegacyCartStorage(storage);
         }
 
         // Validate checkoutUrl before redirecting so Safari never throws pattern errors
@@ -646,7 +661,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           }
           return { checkoutUrl: parsed.toString() };
         } catch {
-          saveStoredShopifyCartId('');
+          saveUserShopifyCartId(storage, userCartKey, '');
           return {
             error: `Shopify devolvió una URL de pago inválida: "${data.checkoutUrl}".`,
           };
@@ -660,7 +675,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         };
       }
     },
-    [cart, products]
+    [cart, products, userCartKey]
   );
 
   const cartTotals = useMemo(() => calculateCartTotals(cart), [cart]);
