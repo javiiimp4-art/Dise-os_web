@@ -67,15 +67,31 @@ export interface SyncProductInput {
 
 const MYSHOPIFY_DOMAIN_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.myshopify\.com$/i;
 const API_VERSION_RE = /^20\d{2}-(?:01|04|07|10)$/;
+const VARIANT_GID_RE = /^gid:\/\/shopify\/ProductVariant\/\d+$/;
+const CART_GID_RE = /^gid:\/\/shopify\/Cart\/[^\s]+$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function sanitizeEnvValue(raw: string | undefined): string {
+  if (!raw) return '';
+  let value = raw.trim();
+  // Strip accidental surrounding single or double quotes from env dashboards
+  if (
+    (value.startsWith('"') && value.endsWith('"')) ||
+    (value.startsWith("'") && value.endsWith("'"))
+  ) {
+    value = value.slice(1, -1).trim();
+  }
+  return value.replace(/\s+/g, '');
+}
 
 export function normalizeShopifyDomain(raw: string | undefined): string {
   if (!raw) return '';
-  const trimmed = raw
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/+$/, '')
-    .toLowerCase();
-  return trimmed;
+  let value = sanitizeEnvValue(raw).toLowerCase();
+  value = value.replace(/^https?:\/\//i, '');
+  // Drop any path, query, or hash appended after the hostname
+  value = value.split(/[/?#]/)[0] || '';
+  value = value.replace(/\/+$/, '');
+  return value;
 }
 
 export function isValidShopifyDomain(raw: string | undefined): boolean {
@@ -83,24 +99,118 @@ export function isValidShopifyDomain(raw: string | undefined): boolean {
   return MYSHOPIFY_DOMAIN_RE.test(domain);
 }
 
+export function isValidShopifyVariantGid(raw: unknown): raw is string {
+  return typeof raw === 'string' && VARIANT_GID_RE.test(raw.trim());
+}
+
+export function isValidShopifyCartGid(raw: unknown): raw is string {
+  return typeof raw === 'string' && CART_GID_RE.test(raw.trim());
+}
+
+export function sanitizeEmailForShopify(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const cleaned = raw.trim();
+  if (!cleaned || cleaned.length > 160 || !EMAIL_RE.test(cleaned)) {
+    return undefined;
+  }
+  return cleaned;
+}
+
+export function sanitizeBuyerIdentity(opts: {
+  email?: unknown;
+  customerAccessToken?: unknown;
+}): Record<string, string> {
+  const identity: Record<string, string> = {};
+  const email = sanitizeEmailForShopify(opts.email);
+  if (email) {
+    identity.email = email;
+  }
+  if (typeof opts.customerAccessToken === 'string') {
+    const token = opts.customerAccessToken.trim();
+    if (token.length >= 8 && token.length <= 512 && !/\s/.test(token)) {
+      identity.customerAccessToken = token;
+    }
+  }
+  return identity;
+}
+
+export function sanitizeCartLines(
+  rawLines: unknown
+): { valid: Array<{ merchandiseId: string; quantity: number }>; invalidSlugs: string[] } {
+  if (!Array.isArray(rawLines)) {
+    return { valid: [], invalidSlugs: [] };
+  }
+  const valid: Array<{ merchandiseId: string; quantity: number }> = [];
+  const invalidSlugs: string[] = [];
+
+  for (const line of rawLines) {
+    const obj = line as { variantId?: unknown; merchandiseId?: unknown; quantity?: unknown; slug?: unknown } | null;
+    const rawId =
+      typeof obj?.merchandiseId === 'string'
+        ? obj.merchandiseId.trim()
+        : typeof obj?.variantId === 'string'
+          ? obj.variantId.trim()
+          : '';
+    const qty = typeof obj?.quantity === 'number' ? Math.floor(obj.quantity) : 0;
+    const slugLabel = typeof obj?.slug === 'string' && obj.slug.trim() ? obj.slug.trim() : rawId || 'producto';
+
+    if (!isValidShopifyVariantGid(rawId) || !Number.isInteger(qty) || qty < 1 || qty > 50) {
+      invalidSlugs.push(slugLabel);
+      continue;
+    }
+    valid.push({ merchandiseId: rawId, quantity: qty });
+  }
+
+  return { valid, invalidSlugs };
+}
+
+export function sanitizeBuyerIp(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  let ip = raw.split(',')[0].trim();
+  if (ip.startsWith('::ffff:')) {
+    ip = ip.slice('::ffff:'.length);
+  }
+  // Skip loopback / link-local addresses that Shopify rejects in Buyer-IP
+  if (!ip || ip === '127.0.0.1' || ip === '::1' || ip.startsWith('10.') || ip.startsWith('192.168.')) {
+    return undefined;
+  }
+  if (/^[0-9a-fA-F.:]+$/.test(ip)) {
+    return ip;
+  }
+  return undefined;
+}
+
 export function isValidSafeHttpsUrl(raw: string | undefined): boolean {
   if (!raw) return false;
   try {
-    const parsed = new URL(raw);
+    const parsed = new URL(raw.trim());
     return parsed.protocol === 'https:';
   } catch {
     return false;
   }
 }
 
+export function buildStorefrontGraphqlUrl(domain: string, apiVersion: string): string {
+  const cleanDomain = normalizeShopifyDomain(domain);
+  if (!isValidShopifyDomain(cleanDomain)) {
+    throw new Error(`Dominio de Shopify inválido: "${cleanDomain || 'vacío'}"`);
+  }
+  const cleanVersion = sanitizeEnvValue(apiVersion) || '2025-01';
+  const safeVersion = API_VERSION_RE.test(cleanVersion) ? cleanVersion : '2025-01';
+  const endpoint = `https://${cleanDomain}/api/${safeVersion}/graphql.json`;
+  // Validate with URL parser to prevent malformed fetch URLs
+  new URL(endpoint);
+  return endpoint;
+}
+
 export function getShopifyConfig(env: NodeJS.ProcessEnv = process.env): ShopifyConfig {
   const normalizedDomain = normalizeShopifyDomain(env.SHOPIFY_STORE_DOMAIN);
   const storeDomain = isValidShopifyDomain(normalizedDomain) ? normalizedDomain : '';
-  const rawVersion = (env.SHOPIFY_API_VERSION || '2025-01').trim();
+  const rawVersion = sanitizeEnvValue(env.SHOPIFY_API_VERSION || '2025-01');
   const apiVersion = API_VERSION_RE.test(rawVersion) ? rawVersion : '2025-01';
-  const storefrontPrivateToken = (env.SHOPIFY_STOREFRONT_PRIVATE_TOKEN || '').trim();
-  const storefrontPublicToken = (env.SHOPIFY_STOREFRONT_PUBLIC_TOKEN || '').trim();
-  const adminAccessToken = (env.SHOPIFY_ADMIN_ACCESS_TOKEN || '').trim();
+  const storefrontPrivateToken = sanitizeEnvValue(env.SHOPIFY_STOREFRONT_PRIVATE_TOKEN);
+  const storefrontPublicToken = sanitizeEnvValue(env.SHOPIFY_STOREFRONT_PUBLIC_TOKEN);
+  const adminAccessToken = sanitizeEnvValue(env.SHOPIFY_ADMIN_ACCESS_TOKEN);
   const webhookSecret = (env.SHOPIFY_WEBHOOK_SECRET || '').trim();
   const rawAccountUrl = (env.SHOPIFY_ACCOUNT_URL || '').trim();
   const accountUrl = isValidSafeHttpsUrl(rawAccountUrl)
@@ -135,6 +245,7 @@ export function getPublicShopifyStatus(config: ShopifyConfig) {
     adminConfigured: config.adminConfigured,
     webhookConfigured: Boolean(config.webhookSecret),
     storeDomain: config.storeDomain || '',
+    apiVersion: config.apiVersion,
     accountUrl: config.accountUrl || '',
     bulkDiscountRate: 0.2,
     bulkDiscountMinQty: 2,
@@ -162,7 +273,11 @@ export function verifyShopifyWebhookHmac(
 }
 
 export function mapShopifyProductNode(node: ShopifyProductNode): MappedShopifyProduct {
-  const variant = node.variants?.nodes?.[0];
+  const variantNodes = Array.isArray(node.variants?.nodes) ? node.variants!.nodes! : [];
+  const variant =
+    variantNodes.find((v) => v.availableForSale && isValidShopifyVariantGid(v.id)) ||
+    variantNodes.find((v) => isValidShopifyVariantGid(v.id)) ||
+    variantNodes[0];
   const parsedPrice = Number.parseFloat(variant?.price?.amount || '0');
   const price = Number.isFinite(parsedPrice) && parsedPrice >= 0 ? Number(parsedPrice.toFixed(2)) : 0;
   const qty =
@@ -173,7 +288,7 @@ export function mapShopifyProductNode(node: ShopifyProductNode): MappedShopifyPr
         : 0;
   return {
     shopifyProductId: node.id,
-    shopifyVariantId: variant?.id || '',
+    shopifyVariantId: isValidShopifyVariantGid(variant?.id) ? variant.id.trim() : '',
     shopifyHandle: node.handle,
     title: node.title,
     description: node.description || '',
@@ -292,17 +407,19 @@ export async function shopifyStorefrontFetch<T>(
   if (!config.storefrontConfigured || !isValidShopifyDomain(config.storeDomain)) {
     throw new Error('SHOPIFY_STOREFRONT_NOT_CONFIGURED');
   }
-  const url = `https://${config.storeDomain}/api/${config.apiVersion}/graphql.json`;
+  const url = buildStorefrontGraphqlUrl(config.storeDomain, config.apiVersion);
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
+    Accept: 'application/json',
   };
+  const safeBuyerIp = sanitizeBuyerIp(buyerIp);
   if (config.storefrontPrivateToken) {
-    headers['Shopify-Storefront-Private-Token'] = config.storefrontPrivateToken;
-    if (buyerIp) {
-      headers['Shopify-Storefront-Buyer-IP'] = buyerIp;
+    headers['Shopify-Storefront-Private-Token'] = sanitizeEnvValue(config.storefrontPrivateToken);
+    if (safeBuyerIp) {
+      headers['Shopify-Storefront-Buyer-IP'] = safeBuyerIp;
     }
   } else {
-    headers['X-Shopify-Storefront-Access-Token'] = config.storefrontPublicToken;
+    headers['X-Shopify-Storefront-Access-Token'] = sanitizeEnvValue(config.storefrontPublicToken);
   }
 
   const response = await fetch(url, {
@@ -311,11 +428,28 @@ export async function shopifyStorefrontFetch<T>(
     body: JSON.stringify({ query, variables }),
   });
 
-  if (!response.ok) {
-    throw new Error(`Shopify Storefront API HTTP ${response.status}`);
+  const rawText = await response.text();
+  let payload: GraphQLResponse<T> | null = null;
+  if (rawText) {
+    try {
+      payload = JSON.parse(rawText) as GraphQLResponse<T>;
+    } catch {
+      payload = null;
+    }
   }
 
-  const payload = (await response.json()) as GraphQLResponse<T>;
+  if (!response.ok) {
+    const gqlMsg = payload?.errors?.map((e) => e.message || 'GraphQL error').join('; ');
+    throw new Error(
+      gqlMsg
+        ? `Shopify Storefront API HTTP ${response.status}: ${gqlMsg}`
+        : `Shopify Storefront API HTTP ${response.status}`
+    );
+  }
+
+  if (!payload) {
+    throw new Error('Shopify Storefront API devolvió una respuesta no válida (no JSON).');
+  }
   if (payload.errors && payload.errors.length > 0) {
     throw new Error(payload.errors.map((e) => e.message || 'GraphQL error').join('; '));
   }
@@ -333,21 +467,41 @@ export async function shopifyAdminFetch<T>(
   if (!config.adminConfigured || !isValidShopifyDomain(config.storeDomain)) {
     throw new Error('SHOPIFY_ADMIN_NOT_CONFIGURED');
   }
-  const url = `https://${config.storeDomain}/admin/api/${config.apiVersion}/graphql.json`;
+  const cleanDomain = normalizeShopifyDomain(config.storeDomain);
+  const url = `https://${cleanDomain}/admin/api/${config.apiVersion}/graphql.json`;
+  new URL(url);
   const response = await fetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'X-Shopify-Access-Token': config.adminAccessToken,
+      Accept: 'application/json',
+      'X-Shopify-Access-Token': sanitizeEnvValue(config.adminAccessToken),
     },
     body: JSON.stringify({ query, variables }),
   });
 
-  if (!response.ok) {
-    throw new Error(`Shopify Admin API HTTP ${response.status}`);
+  const rawText = await response.text();
+  let payload: GraphQLResponse<T> | null = null;
+  if (rawText) {
+    try {
+      payload = JSON.parse(rawText) as GraphQLResponse<T>;
+    } catch {
+      payload = null;
+    }
   }
 
-  const payload = (await response.json()) as GraphQLResponse<T>;
+  if (!response.ok) {
+    const gqlMsg = payload?.errors?.map((e) => e.message || 'GraphQL error').join('; ');
+    throw new Error(
+      gqlMsg
+        ? `Shopify Admin API HTTP ${response.status}: ${gqlMsg}`
+        : `Shopify Admin API HTTP ${response.status}`
+    );
+  }
+
+  if (!payload) {
+    throw new Error('Shopify Admin API devolvió una respuesta no válida (no JSON).');
+  }
   if (payload.errors && payload.errors.length > 0) {
     throw new Error(payload.errors.map((e) => e.message || 'GraphQL error').join('; '));
   }
@@ -373,12 +527,44 @@ export const STOREFRONT_PRODUCTS_QUERY = `#graphql
           url
           altText
         }
-        variants(first: 1) {
+        variants(first: 10) {
           nodes {
             id
             title
             availableForSale
             quantityAvailable
+            price {
+              amount
+              currencyCode
+            }
+          }
+        }
+      }
+    }
+  }
+`;
+
+export const STOREFRONT_PRODUCTS_QUERY_NO_INVENTORY = `#graphql
+  query StorefrontProductsNoInventory($first: Int!) {
+    products(first: $first) {
+      nodes {
+        id
+        handle
+        title
+        description
+        vendor
+        productType
+        tags
+        availableForSale
+        featuredImage {
+          url
+          altText
+        }
+        variants(first: 10) {
+          nodes {
+            id
+            title
+            availableForSale
             price {
               amount
               currencyCode
@@ -409,6 +595,34 @@ export const STOREFRONT_CART_CREATE_MUTATION = `#graphql
         }
       }
       userErrors {
+        code
+        field
+        message
+      }
+    }
+  }
+`;
+
+export const STOREFRONT_CART_LINES_ADD_MUTATION = `#graphql
+  mutation CartLinesAdd($cartId: ID!, $lines: [CartLineInput!]!) {
+    cartLinesAdd(cartId: $cartId, lines: $lines) {
+      cart {
+        id
+        checkoutUrl
+        totalQuantity
+        cost {
+          subtotalAmount {
+            amount
+            currencyCode
+          }
+          totalAmount {
+            amount
+            currencyCode
+          }
+        }
+      }
+      userErrors {
+        code
         field
         message
       }

@@ -16,22 +16,113 @@ import {
 import {
   ADMIN_PRODUCT_SET_MUTATION,
   STOREFRONT_CART_CREATE_MUTATION,
+  STOREFRONT_CART_LINES_ADD_MUTATION,
   STOREFRONT_CUSTOMER_CREATE_MUTATION,
   STOREFRONT_CUSTOMER_LOGIN_MUTATION,
   STOREFRONT_CUSTOMER_QUERY,
   STOREFRONT_CUSTOMER_RECOVER_MUTATION,
   STOREFRONT_PRODUCTS_QUERY,
+  STOREFRONT_PRODUCTS_QUERY_NO_INVENTORY,
   buildShopifyCsvExport,
   getPublicShopifyStatus,
   getShopifyConfig,
   isValidSafeHttpsUrl,
+  isValidShopifyCartGid,
+  isValidShopifyVariantGid,
   mapShopifyProductNode,
+  sanitizeBuyerIdentity,
+  sanitizeCartLines,
   shopifyAdminFetch,
   shopifyStorefrontFetch,
   verifyShopifyWebhookHmac,
+  type MappedShopifyProduct,
+  type ShopifyConfig,
   type ShopifyProductNode,
   type SyncProductInput,
 } from './shopify.js';
+
+function normalizeLookupKey(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+async function fetchShopifyCatalogProducts(
+  config: ShopifyConfig,
+  buyerIp?: string
+): Promise<MappedShopifyProduct[]> {
+  try {
+    const data = await shopifyStorefrontFetch<{
+      products: { nodes: ShopifyProductNode[] };
+    }>(config, STOREFRONT_PRODUCTS_QUERY, { first: 250 }, buyerIp);
+    return (data.products?.nodes || []).map(mapShopifyProductNode);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    // Fallback automatically when token lacks unauthenticated_read_product_inventory scope
+    if (/quantityAvailable|Access denied|inventory/i.test(msg)) {
+      const data = await shopifyStorefrontFetch<{
+        products: { nodes: ShopifyProductNode[] };
+      }>(config, STOREFRONT_PRODUCTS_QUERY_NO_INVENTORY, { first: 250 }, buyerIp);
+      return (data.products?.nodes || []).map(mapShopifyProductNode);
+    }
+    throw err;
+  }
+}
+
+function resolveVariantIdFromCatalog(
+  catalog: MappedShopifyProduct[],
+  slug?: string,
+  title?: string
+): string {
+  if (slug) {
+    const exactHandle = catalog.find(
+      (p) =>
+        p.shopifyHandle.toLowerCase() === slug.toLowerCase() &&
+        isValidShopifyVariantGid(p.shopifyVariantId)
+    );
+    if (exactHandle) return exactHandle.shopifyVariantId;
+
+    const slugKey = normalizeLookupKey(slug);
+    const fuzzyHandle = catalog.find(
+      (p) =>
+        normalizeLookupKey(p.shopifyHandle) === slugKey &&
+        isValidShopifyVariantGid(p.shopifyVariantId)
+    );
+    if (fuzzyHandle) return fuzzyHandle.shopifyVariantId;
+  }
+
+  if (title) {
+    const titleKey = normalizeLookupKey(title);
+    const byTitle = catalog.find(
+      (p) =>
+        normalizeLookupKey(p.title) === titleKey &&
+        isValidShopifyVariantGid(p.shopifyVariantId)
+    );
+    if (byTitle) return byTitle.shopifyVariantId;
+  }
+
+  return '';
+}
+
+function extractRequestBuyerIp(req: Request): string | undefined {
+  return typeof req.headers['x-forwarded-for'] === 'string'
+    ? req.headers['x-forwarded-for'].split(',')[0].trim()
+    : req.socket.remoteAddress || undefined;
+}
+
+function formatShopifyUserErrors(
+  userErrors: Array<{ code?: string; field?: string[]; message: string }>
+): string {
+  return userErrors
+    .map((e) => {
+      const fieldStr = Array.isArray(e.field) && e.field.length > 0 ? `${e.field.join('.')}: ` : '';
+      return `${fieldStr}${e.message}`;
+    })
+    .join(' · ');
+}
 
 const adminApp = getApps().length
   ? getApp()
@@ -330,24 +421,20 @@ export function createApp() {
     }
 
     try {
-      const buyerIp =
-        typeof req.headers['x-forwarded-for'] === 'string'
-          ? req.headers['x-forwarded-for'].split(',')[0].trim()
-          : req.socket.remoteAddress || undefined;
-      const data = await shopifyStorefrontFetch<{
-        products: { nodes: ShopifyProductNode[] };
-      }>(config, STOREFRONT_PRODUCTS_QUERY, { first: 100 }, buyerIp);
-      const products = (data.products?.nodes || []).map(mapShopifyProductNode);
+      const buyerIp = extractRequestBuyerIp(req);
+      const products = await fetchShopifyCatalogProducts(config, buyerIp);
       res.json({
         configured: true,
         storeDomain: config.storeDomain,
+        apiVersion: config.apiVersion,
         products,
       });
     } catch (err) {
-      console.error('Shopify products fetch failed:', err);
+      const detail = err instanceof Error ? err.message : 'Error desconocido de Shopify.';
+      console.error('Shopify products fetch failed:', detail);
       res.status(502).json({
         error: 'SHOPIFY_PRODUCTS_FAILED',
-        message: 'No se pudo consultar el catálogo en Shopify Storefront API.',
+        message: detail,
       });
     }
   });
@@ -364,7 +451,13 @@ export function createApp() {
     }
 
     const body = req.body as {
-      lines?: Array<{ variantId?: string; quantity?: number; slug?: string }>;
+      lines?: Array<{
+        variantId?: string;
+        merchandiseId?: string;
+        quantity?: number;
+        slug?: string;
+        title?: string;
+      }>;
       email?: string;
       customerAccessToken?: string;
       note?: string;
@@ -376,25 +469,70 @@ export function createApp() {
       return;
     }
 
+    const buyerIp = extractRequestBuyerIp(req);
     const lines: Array<{ merchandiseId: string; quantity: number }> = [];
-    for (const line of rawLines) {
-      const variantId = typeof line?.variantId === 'string' ? line.variantId.trim() : '';
+    const unresolvedItems: Array<{ index: number; slug: string; title: string; quantity: number }> = [];
+
+    for (let i = 0; i < rawLines.length; i++) {
+      const line = rawLines[i];
+      const rawId =
+        typeof line?.merchandiseId === 'string'
+          ? line.merchandiseId.trim()
+          : typeof line?.variantId === 'string'
+            ? line.variantId.trim()
+            : '';
       const qty = typeof line?.quantity === 'number' ? Math.floor(line.quantity) : 0;
-      if (
-        !variantId ||
-        !/^gid:\/\/shopify\/ProductVariant\/\d+$/.test(variantId) ||
-        !Number.isInteger(qty) ||
-        qty < 1 ||
-        qty > 50
-      ) {
-        res.status(422).json({
-          error: 'MISSING_SHOPIFY_VARIANT',
-          message:
-            'Alguno de los pósters aún no está sincronizado con Shopify. Sincroniza los productos desde el panel de administración.',
+      const slug = typeof line?.slug === 'string' ? line.slug.trim() : '';
+      const title = typeof line?.title === 'string' ? line.title.trim() : '';
+
+      if (!Number.isInteger(qty) || qty < 1 || qty > 50) {
+        res.status(400).json({
+          error: 'INVALID_LINE_QUANTITY',
+          message: `Cantidad inválida para "${title || slug || 'producto'}".`,
         });
         return;
       }
-      lines.push({ merchandiseId: variantId, quantity: qty });
+
+      if (isValidShopifyVariantGid(rawId)) {
+        lines.push({ merchandiseId: rawId, quantity: qty });
+      } else {
+        unresolvedItems.push({ index: i, slug, title, quantity: qty });
+      }
+    }
+
+    // Attempt server-side lookup from live Shopify Storefront API for any missing/legacy variant IDs
+    if (unresolvedItems.length > 0) {
+      let liveCatalog: MappedShopifyProduct[] = [];
+      try {
+        liveCatalog = await fetchShopifyCatalogProducts(config, buyerIp);
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : 'Error al consultar Shopify.';
+        console.error('Shopify variant resolution failed:', detail);
+        res.status(502).json({
+          error: 'SHOPIFY_PRODUCTS_FAILED',
+          message: detail,
+        });
+        return;
+      }
+
+      const stillMissing: string[] = [];
+      for (const item of unresolvedItems) {
+        const resolvedId = resolveVariantIdFromCatalog(liveCatalog, item.slug, item.title);
+        if (isValidShopifyVariantGid(resolvedId)) {
+          lines.push({ merchandiseId: resolvedId, quantity: item.quantity });
+        } else {
+          stillMissing.push(item.title || item.slug || 'producto');
+        }
+      }
+
+      if (stillMissing.length > 0) {
+        res.status(422).json({
+          error: 'MISSING_SHOPIFY_VARIANT',
+          missingProducts: stillMissing,
+          message: `Estos pósters no se encontraron en Shopify o no tienen variante publicada (gid://shopify/ProductVariant/...): ${stillMissing.join(', ')}.`,
+        });
+        return;
+      }
     }
 
     const totalQty = lines.reduce((sum, l) => sum + l.quantity, 0);
@@ -405,24 +543,12 @@ export function createApp() {
       { key: 'poster_quantity', value: String(totalQty) },
     ];
 
-    const buyerIdentity: Record<string, string> = {};
-    if (typeof body?.email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())) {
-      buyerIdentity.email = body.email.trim().slice(0, 160);
-    }
-    if (
-      typeof body?.customerAccessToken === 'string' &&
-      body.customerAccessToken.trim().length >= 8 &&
-      body.customerAccessToken.trim().length <= 512
-    ) {
-      buyerIdentity.customerAccessToken = body.customerAccessToken.trim();
-    }
+    const buyerIdentity = sanitizeBuyerIdentity({
+      email: body?.email,
+      customerAccessToken: body?.customerAccessToken,
+    });
 
     try {
-      const buyerIp =
-        typeof req.headers['x-forwarded-for'] === 'string'
-          ? req.headers['x-forwarded-for'].split(',')[0].trim()
-          : req.socket.remoteAddress || undefined;
-
       const cartInput: Record<string, unknown> = {
         lines,
         attributes,
@@ -447,16 +573,24 @@ export function createApp() {
               totalAmount: { amount: string; currencyCode: string };
             };
           } | null;
-          userErrors: Array<{ field?: string[]; message: string }>;
+          userErrors: Array<{ code?: string; field?: string[]; message: string }>;
         };
       }>(config, STOREFRONT_CART_CREATE_MUTATION, { input: cartInput }, buyerIp);
 
       const userErrors = data.cartCreate?.userErrors || [];
       const cart = data.cartCreate?.cart;
-      if (userErrors.length > 0 || !cart || !isValidSafeHttpsUrl(cart.checkoutUrl)) {
+      if (userErrors.length > 0) {
         res.status(400).json({
           error: 'SHOPIFY_CART_ERROR',
-          message: userErrors.map((e) => e.message).join(' · ') || 'No se pudo crear el checkout en Shopify.',
+          userErrors,
+          message: formatShopifyUserErrors(userErrors),
+        });
+        return;
+      }
+      if (!cart || !isValidSafeHttpsUrl(cart.checkoutUrl)) {
+        res.status(400).json({
+          error: 'SHOPIFY_CART_ERROR',
+          message: `No se pudo crear el checkout en Shopify (checkoutUrl inválida: "${cart?.checkoutUrl || 'vacía'}").`,
         });
         return;
       }
@@ -468,10 +602,103 @@ export function createApp() {
         cost: cart.cost,
       });
     } catch (err) {
-      console.error('Shopify cartCreate error:', err);
+      const detail = err instanceof Error ? err.message : 'Error al conectar con el checkout de Shopify.';
+      console.error('Shopify cartCreate error:', detail);
       res.status(502).json({
         error: 'SHOPIFY_CART_FAILED',
-        message: 'Error al conectar con el checkout de Shopify.',
+        message: detail,
+      });
+    }
+  });
+
+  app.post('/api/shopify/cart/add-lines', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    if (!config.storefrontConfigured) {
+      res.status(503).json({
+        error: 'SHOPIFY_NOT_CONFIGURED',
+        message:
+          'Conecta las variables SHOPIFY_STORE_DOMAIN y SHOPIFY_STOREFRONT_PRIVATE_TOKEN (o PUBLIC_TOKEN) para añadir líneas al carrito de Shopify.',
+      });
+      return;
+    }
+
+    const body = req.body as {
+      cartId?: string;
+      lines?: Array<{ variantId?: string; merchandiseId?: string; quantity?: number; slug?: string }>;
+    };
+
+    const cartId = typeof body?.cartId === 'string' ? body.cartId.trim() : '';
+    if (!isValidShopifyCartGid(cartId)) {
+      res.status(400).json({
+        error: 'SHOPIFY_CART_INVALID',
+        message: 'El cartId guardado no tiene formato válido gid://shopify/Cart/...',
+      });
+      return;
+    }
+
+    const { valid, invalidSlugs } = sanitizeCartLines(body?.lines);
+    if (invalidSlugs.length > 0 || valid.length === 0) {
+      res.status(422).json({
+        error: 'MISSING_SHOPIFY_VARIANT',
+        message:
+          invalidSlugs.length > 0
+            ? `IDs de variante inválidos (se requiere gid://shopify/ProductVariant/...): ${invalidSlugs.join(', ')}.`
+            : 'No se enviaron líneas válidas para añadir al carrito.',
+      });
+      return;
+    }
+
+    try {
+      const buyerIp = extractRequestBuyerIp(req);
+      const data = await shopifyStorefrontFetch<{
+        cartLinesAdd: {
+          cart: {
+            id: string;
+            checkoutUrl: string;
+            totalQuantity: number;
+            cost: {
+              subtotalAmount: { amount: string; currencyCode: string };
+              totalAmount: { amount: string; currencyCode: string };
+            };
+          } | null;
+          userErrors: Array<{ code?: string; field?: string[]; message: string }>;
+        };
+      }>(config, STOREFRONT_CART_LINES_ADD_MUTATION, { cartId, lines: valid }, buyerIp);
+
+      const userErrors = data.cartLinesAdd?.userErrors || [];
+      const cart = data.cartLinesAdd?.cart;
+      if (userErrors.length > 0) {
+        const msg = formatShopifyUserErrors(userErrors);
+        const isMissingCart = userErrors.some(
+          (e) => e.code === 'CART_DOES_NOT_EXIST' || /cart.*not exist|invalid id/i.test(e.message)
+        );
+        res.status(400).json({
+          error: isMissingCart ? 'SHOPIFY_CART_INVALID' : 'SHOPIFY_CART_ERROR',
+          userErrors,
+          message: msg,
+        });
+        return;
+      }
+      if (!cart || !isValidSafeHttpsUrl(cart.checkoutUrl)) {
+        res.status(400).json({
+          error: 'SHOPIFY_CART_INVALID',
+          message: 'El carrito de Shopify ha caducado o no devolvió una checkoutUrl válida.',
+        });
+        return;
+      }
+
+      res.json({
+        cartId: cart.id,
+        checkoutUrl: cart.checkoutUrl,
+        totalQuantity: cart.totalQuantity,
+        cost: cart.cost,
+      });
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'Error al actualizar el carrito en Shopify.';
+      console.error('Shopify cartLinesAdd error:', detail);
+      res.status(502).json({
+        error: 'SHOPIFY_CART_FAILED',
+        message: detail,
       });
     }
   });

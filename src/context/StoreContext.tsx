@@ -16,6 +16,64 @@ import { calculateCartTotals, canAddToCart, findCartItemIndex, type CartTotals }
 import type { Artist, CartItem, Product } from '../lib/types';
 
 const CART_STORAGE_KEY = 'edicion_sra3_cart_v1';
+const SHOPIFY_CART_ID_KEY = 'j2_shopify_cart_id_v1';
+const SHOPIFY_VARIANT_GID_RE = /^gid:\/\/shopify\/ProductVariant\/\d+$/;
+const SHOPIFY_CART_GID_RE = /^gid:\/\/shopify\/Cart\/[^\s]+$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isValidVariantGid(id: unknown): id is string {
+  return typeof id === 'string' && SHOPIFY_VARIANT_GID_RE.test(id.trim());
+}
+
+function isValidCartGid(id: unknown): id is string {
+  return typeof id === 'string' && SHOPIFY_CART_GID_RE.test(id.trim());
+}
+
+function normalizeLookupKey(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+function loadStoredShopifyCartId(): string {
+  try {
+    const raw = localStorage.getItem(SHOPIFY_CART_ID_KEY);
+    if (!raw) return '';
+    const trimmed = raw.trim();
+    if (!isValidCartGid(trimmed)) {
+      localStorage.removeItem(SHOPIFY_CART_ID_KEY);
+      return '';
+    }
+    return trimmed;
+  } catch {
+    return '';
+  }
+}
+
+function saveStoredShopifyCartId(cartId: string): void {
+  try {
+    if (isValidCartGid(cartId)) {
+      localStorage.setItem(SHOPIFY_CART_ID_KEY, cartId.trim());
+    } else {
+      localStorage.removeItem(SHOPIFY_CART_ID_KEY);
+    }
+  } catch {
+    // Ignore storage quota issues
+  }
+}
+
+async function readJsonSafely<T>(res: Response): Promise<T | null> {
+  try {
+    const text = await res.text();
+    if (!text) return null;
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
 
 export interface ShopifyStatus {
   configured: boolean;
@@ -74,17 +132,33 @@ function loadStoredCart(): CartItem[] {
     const raw = localStorage.getItem(CART_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item) =>
-        item &&
-        typeof item.productId === 'string' &&
-        typeof item.name === 'string' &&
-        typeof item.price === 'number' &&
-        typeof item.quantity === 'number' &&
-        item.quantity > 0
-    );
+    if (!Array.isArray(parsed)) {
+      localStorage.removeItem(CART_STORAGE_KEY);
+      return [];
+    }
+    return parsed
+      .filter(
+        (item) =>
+          item &&
+          typeof item.productId === 'string' &&
+          typeof item.name === 'string' &&
+          typeof item.price === 'number' &&
+          typeof item.quantity === 'number' &&
+          item.quantity > 0
+      )
+      .map((item) => {
+        // Strip legacy/invalid Shopify variant IDs so they re-resolve from live Shopify catalog
+        if (item.shopifyVariantId && !isValidVariantGid(item.shopifyVariantId)) {
+          return { ...item, shopifyVariantId: undefined };
+        }
+        return item;
+      });
   } catch {
+    try {
+      localStorage.removeItem(CART_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
     return [];
   }
 }
@@ -130,44 +204,60 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => window.clearTimeout(timer);
   }, [cartNotice]);
 
-  const fetchShopifyMappings = useCallback(async (): Promise<Map<string, ShopifyProductMapping>> => {
-    const map = new Map<string, ShopifyProductMapping>();
+  const fetchShopifyMappings = useCallback(async (): Promise<ShopifyProductMapping[]> => {
     try {
       const [statusRes, productsRes] = await Promise.all([
         fetch('/api/shopify/status'),
         fetch('/api/shopify/products'),
       ]);
       if (statusRes.ok) {
-        const statusData = (await statusRes.json()) as ShopifyStatus;
-        setShopifyStatus(statusData);
+        const statusData = await readJsonSafely<ShopifyStatus>(statusRes);
+        if (statusData) {
+          setShopifyStatus(statusData);
+        }
       }
       if (productsRes.ok) {
-        const data = (await productsRes.json()) as {
+        const data = await readJsonSafely<{
           configured?: boolean;
           products?: ShopifyProductMapping[];
-        };
-        if (data.configured && Array.isArray(data.products)) {
+        }>(productsRes);
+        if (data?.configured && Array.isArray(data.products)) {
           setShopifyProductsCount(data.products.length);
-          for (const sp of data.products) {
-            if (sp?.shopifyHandle) {
-              map.set(sp.shopifyHandle.toLowerCase(), sp);
-            }
-          }
-        } else {
-          setShopifyProductsCount(0);
+          return data.products;
         }
+        setShopifyProductsCount(0);
+      } else {
+        setShopifyProductsCount(0);
       }
     } catch {
       // Silently keep local/Firestore catalog available if Shopify proxy is unreachable
     }
-    return map;
+    return [];
   }, []);
 
   const applyShopifyMappings = useCallback(
-    (list: Product[], map: Map<string, ShopifyProductMapping>): Product[] => {
-      if (map.size === 0) return list;
+    (list: Product[], shopifyProducts: ShopifyProductMapping[]): Product[] => {
+      if (shopifyProducts.length === 0) return list;
+      const byExactHandle = new Map<string, ShopifyProductMapping>();
+      const byNormHandle = new Map<string, ShopifyProductMapping>();
+      const byNormTitle = new Map<string, ShopifyProductMapping>();
+
+      for (const sp of shopifyProducts) {
+        if (!sp || !isValidVariantGid(sp.shopifyVariantId)) continue;
+        if (sp.shopifyHandle) {
+          byExactHandle.set(sp.shopifyHandle.toLowerCase(), sp);
+          byNormHandle.set(normalizeLookupKey(sp.shopifyHandle), sp);
+        }
+        if (sp.title) {
+          byNormTitle.set(normalizeLookupKey(sp.title), sp);
+        }
+      }
+
       return list.map((p) => {
-        const match = map.get(p.slug.toLowerCase());
+        const match =
+          byExactHandle.get(p.slug.toLowerCase()) ||
+          byNormHandle.get(normalizeLookupKey(p.slug)) ||
+          byNormTitle.get(normalizeLookupKey(p.name));
         if (!match) return p;
         return {
           ...p,
@@ -483,6 +573,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = useCallback(() => {
     setCart([]);
+    saveStoredShopifyCartId('');
   }, []);
 
   const createShopifyCheckout = useCallback(
@@ -490,16 +581,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       email?: string;
       customerAccessToken?: string;
     }): Promise<{ checkoutUrl?: string; error?: string }> => {
+      // Ensure stale/invalid stored cartId is purged before creating a fresh checkout
+      loadStoredShopifyCartId();
+
       const lines = cart.map((item) => {
         const catalogMatch = products.find(
           (p) => p.id === item.productId || p.slug === item.slug
         );
+        const candidateId = isValidVariantGid(item.shopifyVariantId)
+          ? item.shopifyVariantId
+          : isValidVariantGid(catalogMatch?.shopifyVariantId)
+            ? catalogMatch!.shopifyVariantId!
+            : '';
         return {
-          variantId: item.shopifyVariantId || catalogMatch?.shopifyVariantId || '',
+          merchandiseId: candidateId,
+          variantId: candidateId,
           quantity: item.quantity,
           slug: item.slug,
+          title: item.name,
         };
       });
+
+      const rawEmail = typeof opts?.email === 'string' ? opts.email.trim() : '';
+      const safeEmail = rawEmail && EMAIL_RE.test(rawEmail) ? rawEmail : undefined;
+      const rawToken =
+        typeof opts?.customerAccessToken === 'string' ? opts.customerAccessToken.trim() : '';
+      const safeToken = rawToken.length >= 8 && !/\s/.test(rawToken) ? rawToken : undefined;
 
       try {
         const res = await fetch('/api/shopify/cart/create', {
@@ -507,22 +614,43 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             lines,
-            email: opts?.email,
-            customerAccessToken: opts?.customerAccessToken,
+            ...(safeEmail ? { email: safeEmail } : {}),
+            ...(safeToken ? { customerAccessToken: safeToken } : {}),
           }),
         });
-        const data = (await res.json()) as {
+        const data = await readJsonSafely<{
+          cartId?: string;
           checkoutUrl?: string;
           message?: string;
-        };
-        if (!res.ok || !data.checkoutUrl) {
+          error?: string;
+        }>(res);
+
+        if (!res.ok || !data?.checkoutUrl) {
+          saveStoredShopifyCartId('');
           return {
             error:
-              data.message ||
-              'No se pudo iniciar el checkout en Shopify.',
+              data?.message ||
+              `No se pudo iniciar el checkout en Shopify (HTTP ${res.status}).`,
           };
         }
-        return { checkoutUrl: data.checkoutUrl };
+
+        if (isValidCartGid(data.cartId)) {
+          saveStoredShopifyCartId(data.cartId);
+        }
+
+        // Validate checkoutUrl before redirecting so Safari never throws pattern errors
+        try {
+          const parsed = new URL(data.checkoutUrl);
+          if (parsed.protocol !== 'https:') {
+            throw new Error('Protocolo inválido');
+          }
+          return { checkoutUrl: parsed.toString() };
+        } catch {
+          saveStoredShopifyCartId('');
+          return {
+            error: `Shopify devolvió una URL de pago inválida: "${data.checkoutUrl}".`,
+          };
+        }
       } catch (err) {
         return {
           error:
