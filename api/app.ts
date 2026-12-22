@@ -4,10 +4,8 @@ import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
 import Stripe from 'stripe';
-import { put } from '@vercel/blob';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
 import firebaseConfig from '../firebase-applet-config.json' with { type: 'json' };
+import type { VerifiedAuthUser } from './auth.js';
 import {
   isEmailConfigured,
   sendOrderNotificationEmail,
@@ -124,10 +122,7 @@ function formatShopifyUserErrors(
     .join(' · ');
 }
 
-const adminApp = getApps().length
-  ? getApp()
-  : initializeApp({ projectId: firebaseConfig.projectId });
-const adminAuth = getAuth(adminApp);
+const FIREBASE_PROJECT_ID = firebaseConfig.projectId;
 
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'javiii.mp4@gmail.com').toLowerCase();
 const UPLOADS_DIR = path.resolve(process.cwd(), 'uploads');
@@ -183,7 +178,7 @@ function resolveBaseUrl(req: Request): string {
 }
 
 interface AuthenticatedRequest extends Request {
-  authUser?: DecodedIdToken;
+  authUser?: VerifiedAuthUser;
 }
 
 async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
@@ -198,7 +193,8 @@ async function requireAuth(req: AuthenticatedRequest, res: Response, next: NextF
     return;
   }
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
+    const { verifyFirebaseIdToken } = await import('./auth.js');
+    const decoded = await verifyFirebaseIdToken(token, FIREBASE_PROJECT_ID);
     req.authUser = decoded;
     next();
   } catch {
@@ -1141,6 +1137,7 @@ export function createApp() {
         const safeName = `${crypto.randomUUID()}${ext}`;
 
         if (process.env.BLOB_READ_WRITE_TOKEN) {
+          const { put } = await import('@vercel/blob');
           const blob = await put(`posters/${safeName}`, file.buffer, {
             access: 'public',
             contentType: file.mimetype,
