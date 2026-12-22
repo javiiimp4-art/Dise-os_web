@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildOrderEmailContent,
+  resolveBrandLogoUrl,
   resolveNotificationRecipient,
 } from './email.js';
 
@@ -22,7 +23,23 @@ test('resolveNotificationRecipient defaults to javii.designs.pedios@gmail.com an
   }
 });
 
-test('buildOrderEmailContent includes full order details and escapes HTML input safely', () => {
+test('resolveBrandLogoUrl resolves public logo-j2.png URL cleanly', () => {
+  assert.equal(
+    resolveBrandLogoUrl({ APP_URL: 'https://mi-tienda.com/' }),
+    'https://mi-tienda.com/logo-j2.png'
+  );
+  assert.equal(
+    resolveBrandLogoUrl({ BRAND_LOGO_URL: 'https://cdn.ejemplo.com/j2.png' }),
+    'https://cdn.ejemplo.com/j2.png'
+  );
+  assert.equal(
+    resolveBrandLogoUrl({ VERCEL_PROJECT_PRODUCTION_URL: 'j2-posters.vercel.app' }),
+    'https://j2-posters.vercel.app/logo-j2.png'
+  );
+  assert.match(resolveBrandLogoUrl({}), /\/logo-j2\.png$/);
+});
+
+test('buildOrderEmailContent includes full order details, web logo, and escapes HTML input safely', () => {
   const { subject, text, html } = buildOrderEmailContent({
     orderId: 'ord_123',
     orderNumber: 'SRA3-20261216-ABCD',
@@ -60,6 +77,8 @@ test('buildOrderEmailContent includes full order details and escapes HTML input 
   assert.match(text, /28001 Madrid/);
 
   assert.equal(html.includes('<script>'), false);
+  assert.equal(/mystore/i.test(html), false);
+  assert.match(html, /<img[^>]+src="https:\/\/[^"]+\/logo-j2\.png"/);
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.match(html, /Calle Mayor 12 &amp; 3º/);
 });

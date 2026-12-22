@@ -300,7 +300,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     const data = (await res.json()) as { accessToken?: string; message?: string };
     if (!res.ok || !data.accessToken) {
-      throw new Error(data.message || 'No se pudo iniciar sesión en Shopify.');
+      throw new Error(data.message || 'No se pudo iniciar sesión. Comprueba tus datos.');
     }
     setShopifyCustomerToken(data.accessToken);
     await refreshShopifyCustomer(data.accessToken);
@@ -324,7 +324,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
     const data = (await res.json()) as { accessToken?: string; message?: string };
     if (!res.ok) {
-      throw new Error(data.message || 'No se pudo crear la cuenta en Shopify.');
+      throw new Error(data.message || 'No se pudo crear la cuenta.');
     }
     if (data.accessToken) {
       setShopifyCustomerToken(data.accessToken);

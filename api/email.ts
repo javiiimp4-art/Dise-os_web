@@ -32,11 +32,27 @@ export interface OrderNotificationPayload {
 }
 
 const DEFAULT_RECIPIENT = 'javii.designs.pedios@gmail.com';
+const DEFAULT_PUBLIC_APP_URL =
+  'https://ais-pre-7qrrgoq7stesaevqorllcl-213533111059.europe-west2.run.app';
 const notifiedOrderStages = new Set<string>();
 
 export function resolveNotificationRecipient(): string {
   const raw = (process.env.ORDER_NOTIFICATION_EMAIL || DEFAULT_RECIPIENT).trim();
   return raw.replace(/^@+/, '') || DEFAULT_RECIPIENT;
+}
+
+export function resolveBrandLogoUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const explicitLogo = env.BRAND_LOGO_URL?.trim();
+  if (explicitLogo && /^https?:\/\//i.test(explicitLogo)) {
+    return explicitLogo;
+  }
+  const appUrl = env.APP_URL?.trim();
+  const vercelUrl = env.VERCEL_PROJECT_PRODUCTION_URL?.trim() || env.VERCEL_URL?.trim();
+  const baseRaw =
+    (appUrl && /^https?:\/\//i.test(appUrl) ? appUrl : '') ||
+    (vercelUrl ? `https://${vercelUrl.replace(/^https?:\/\//i, '')}` : '') ||
+    DEFAULT_PUBLIC_APP_URL;
+  return `${baseRaw.replace(/\/+$/, '')}/logo-j2.png`;
 }
 
 export function isEmailConfigured(): boolean {
@@ -113,20 +129,26 @@ export function buildOrderEmailContent(payload: OrderNotificationPayload): {
     )
     .join('');
 
+  const logoUrl = escapeHtml(resolveBrandLogoUrl());
+
   const html = `
   <div style="background:#050505;color:#f5f5f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:28px 16px;">
     <div style="max-width:600px;margin:0 auto;background:#0e0e11;border:1px solid #26262a;border-radius:16px;padding:28px;">
-      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #26262a;padding-bottom:16px;margin-bottom:20px;">
-        <div>
-          <div style="font-size:12px;color:#a1a1aa;text-transform:uppercase;letter-spacing:0.08em;">@javii.designs</div>
-          <h1 style="margin:4px 0 0;font-size:20px;color:#ffffff;">Pedido ${escapeHtml(payload.orderNumber)}</h1>
-        </div>
-        <span style="display:inline-block;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;background:${
-          payload.paymentStatus === 'Pagado' ? '#ffffff' : '#27272a'
-        };color:${payload.paymentStatus === 'Pagado' ? '#050505' : '#ffffff'};">
-          ${escapeHtml(payload.paymentStatus)}
-        </span>
-      </div>
+      <table style="width:100%;border-collapse:collapse;border-bottom:1px solid #26262a;margin-bottom:20px;">
+        <tr>
+          <td style="padding:0 0 16px;vertical-align:middle;">
+            <img src="${logoUrl}" alt="J2" width="56" height="50" style="display:block;width:56px;height:auto;border:0;margin-bottom:8px;" />
+            <h1 style="margin:0;font-size:20px;color:#ffffff;">Pedido ${escapeHtml(payload.orderNumber)}</h1>
+          </td>
+          <td style="padding:0 0 16px;text-align:right;vertical-align:middle;">
+            <span style="display:inline-block;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;background:${
+              payload.paymentStatus === 'Pagado' ? '#ffffff' : '#27272a'
+            };color:${payload.paymentStatus === 'Pagado' ? '#050505' : '#ffffff'};">
+              ${escapeHtml(payload.paymentStatus)}
+            </span>
+          </td>
+        </tr>
+      </table>
 
       <h2 style="font-size:13px;text-transform:uppercase;letter-spacing:0.06em;color:#a1a1aa;margin:0 0 8px;">Cliente</h2>
       <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#f5f5f4;">

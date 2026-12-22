@@ -50,7 +50,7 @@ export function AccountPage() {
 
   usePageMeta({
     title: 'Mi cuenta — @javii.designs',
-    description: 'Gestiona tu cuenta, dirección de envío e historial de pedidos en Shopify.',
+    description: 'Gestiona tu cuenta, dirección de envío e historial de pedidos en la tienda.',
   });
 
   const [mode, setMode] = useState<AuthMode>('login');
@@ -160,11 +160,11 @@ export function AccountPage() {
           const firstName = parts[0] || '';
           const lastName = parts.slice(1).join(' ');
           await shopifyRegister(firstName, lastName, email, password);
-          setAuthSuccess('Cuenta creada en Shopify correctamente.');
+          setAuthSuccess('Cuenta creada correctamente.');
         } else {
           await shopifyRecoverPassword(email);
           setAuthSuccess(
-            'Si existe una cuenta con ese email, Shopify te ha enviado un enlace para restablecer tu contraseña.'
+            'Si existe una cuenta con ese email, te hemos enviado un enlace para restablecer tu contraseña.'
           );
         }
       } else if (mode === 'login') {
@@ -186,7 +186,7 @@ export function AccountPage() {
         );
       }
     } catch (err) {
-      setAuthError(shopifyEnabled ? (err instanceof Error ? err.message : 'Error de autenticación en Shopify.') : mapAuthErrorMessage(err));
+      setAuthError(shopifyEnabled ? (err instanceof Error ? err.message : 'Error de autenticación. Inténtalo de nuevo.') : mapAuthErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -260,7 +260,7 @@ export function AccountPage() {
               Mi cuenta
             </h1>
             <p className="text-sm text-white/60 mt-1">
-              {displayName} · {shopifyCustomer.email} · Cuenta Shopify
+              {displayName} · {shopifyCustomer.email} · Cuenta de cliente
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -271,7 +271,7 @@ export function AccountPage() {
                 rel="noopener noreferrer"
                 className="h-10 px-4 rounded-xl inline-flex items-center gap-2 text-sm font-medium border border-white/20 text-white hover:border-white transition-colors"
               >
-                <span>Gestionar en Shopify</span>
+                <span>Gestionar en la tienda</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             )}
@@ -304,7 +304,7 @@ export function AccountPage() {
               </div>
             ) : (
               <p className="text-sm text-white/55">
-                Tu dirección se guardará automáticamente al completar tu primer pedido en Shopify.
+                Tu dirección se guardará automáticamente al completar tu primer pedido.
               </p>
             )}
           </section>
@@ -312,7 +312,7 @@ export function AccountPage() {
           <section className="lg:col-span-8 space-y-5">
             <div className="flex items-baseline justify-between">
               <h2 className="font-display text-xl font-semibold text-white">
-                Pedidos en Shopify
+                Pedidos en la tienda
               </h2>
               <span className="font-num text-xs text-white/55">
                 {customerOrders.length} {customerOrders.length === 1 ? 'pedido' : 'pedidos'}
@@ -324,7 +324,7 @@ export function AccountPage() {
             ) : customerOrders.length === 0 ? (
               <div className="rounded-2xl border border-white/10 bg-[#0E0E11] p-10 text-center space-y-3">
                 <p className="text-sm text-white/60">
-                  Todavía no tienes pedidos registrados en esta cuenta de Shopify.
+                  Todavía no tienes pedidos registrados en esta cuenta.
                 </p>
                 <Link
                   to="/posters"
@@ -373,7 +373,7 @@ export function AccountPage() {
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1.5 text-xs font-medium text-white underline underline-offset-4 hover:text-white/75"
                         >
-                          <span>Ver seguimiento en Shopify</span>
+                          <span>Ver seguimiento en la tienda</span>
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       </div>
@@ -410,7 +410,7 @@ export function AccountPage() {
             </h1>
             <p className="text-sm text-white/60">
               {shopifyEnabled
-                ? 'Gestiona tu cuenta de cliente, direcciones y pedidos directamente en Shopify.'
+                ? 'Gestiona tu cuenta de cliente, direcciones y pedidos directamente en la tienda.'
                 : 'Accede para gestionar tus pedidos, dirección de envío y pagos.'}
             </p>
           </div>
@@ -422,7 +422,7 @@ export function AccountPage() {
               rel="noopener noreferrer"
               className="w-full h-11 px-4 rounded-xl border border-white/20 bg-white/[0.04] text-sm font-semibold text-white hover:border-white hover:bg-white/[0.08] transition-colors flex items-center justify-center gap-2"
             >
-              <span>Abrir cuenta en Shopify</span>
+              <span>Abrir cuenta de la tienda</span>
               <ExternalLink className="w-4 h-4" />
             </a>
           )}

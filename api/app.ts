@@ -705,7 +705,7 @@ export function createApp() {
     if (!config.storefrontConfigured) {
       res.status(503).json({
         error: 'SHOPIFY_NOT_CONFIGURED',
-        message: 'Las cuentas de Shopify todavía no están configuradas.',
+        message: 'Las cuentas de la tienda todavía no están configuradas.',
       });
       return;
     }
@@ -730,14 +730,14 @@ export function createApp() {
       if (errors.length > 0 || !token?.accessToken) {
         res.status(401).json({
           error: 'LOGIN_FAILED',
-          message: errors.map((e) => e.message).join(' · ') || 'Credenciales incorrectas en Shopify.',
+          message: errors.map((e) => e.message).join(' · ') || 'Credenciales incorrectas.',
         });
         return;
       }
       res.json({ accessToken: token.accessToken, expiresAt: token.expiresAt });
     } catch (err) {
       console.error('Shopify customer login failed:', err);
-      res.status(502).json({ error: 'SHOPIFY_AUTH_FAILED', message: 'No se pudo iniciar sesión en Shopify.' });
+      res.status(502).json({ error: 'SHOPIFY_AUTH_FAILED', message: 'No se pudo iniciar sesión en la tienda.' });
     }
   });
 
@@ -746,7 +746,7 @@ export function createApp() {
     if (!config.storefrontConfigured) {
       res.status(503).json({
         error: 'SHOPIFY_NOT_CONFIGURED',
-        message: 'Las cuentas de Shopify todavía no están configuradas.',
+        message: 'Las cuentas de la tienda todavía no están configuradas.',
       });
       return;
     }
@@ -778,7 +778,7 @@ export function createApp() {
       if (errors.length > 0 || !data.customerCreate?.customer) {
         res.status(400).json({
           error: 'REGISTER_FAILED',
-          message: errors.map((e) => e.message).join(' · ') || 'No se pudo crear la cuenta en Shopify.',
+          message: errors.map((e) => e.message).join(' · ') || 'No se pudo crear la cuenta.',
         });
         return;
       }
@@ -797,7 +797,7 @@ export function createApp() {
       });
     } catch (err) {
       console.error('Shopify customer register failed:', err);
-      res.status(502).json({ error: 'SHOPIFY_REGISTER_FAILED', message: 'No se pudo crear la cuenta en Shopify.' });
+      res.status(502).json({ error: 'SHOPIFY_REGISTER_FAILED', message: 'No se pudo crear la cuenta en la tienda.' });
     }
   });
 
@@ -806,7 +806,7 @@ export function createApp() {
     if (!config.storefrontConfigured) {
       res.status(503).json({
         error: 'SHOPIFY_NOT_CONFIGURED',
-        message: 'Las cuentas de Shopify todavía no están configuradas.',
+        message: 'Las cuentas de la tienda todavía no están configuradas.',
       });
       return;
     }
@@ -835,7 +835,7 @@ export function createApp() {
     const authHeader = req.headers.authorization || '';
     const token = authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length).trim() : '';
     if (!token || token.length < 8 || token.length > 512) {
-      res.status(401).json({ error: 'UNAUTHORIZED', message: 'Sesión de Shopify requerida.' });
+      res.status(401).json({ error: 'UNAUTHORIZED', message: 'Sesión requerida.' });
       return;
     }
 
@@ -851,7 +851,7 @@ export function createApp() {
       res.json({ customer: data.customer });
     } catch (err) {
       console.error('Shopify customer profile failed:', err);
-      res.status(502).json({ error: 'SHOPIFY_PROFILE_FAILED', message: 'No se pudo cargar tu cuenta de Shopify.' });
+      res.status(502).json({ error: 'SHOPIFY_PROFILE_FAILED', message: 'No se pudo cargar tu cuenta de la tienda.' });
     }
   });
 
