@@ -6,7 +6,6 @@ import { SRA3PosterFrame } from '../components/SRA3PosterFrame';
 import { useStore } from '../context/StoreContext';
 import { usePageMeta } from '../lib/seo';
 import {
-  calculateBulkDiscount,
   formatEuro,
   getPosterCreatorHandle,
   STANDARD_POSTER_SIZE,
@@ -87,7 +86,7 @@ export function ProductDetailPage() {
     .reduce((sum, item) => sum + item.quantity, 0);
   const maxSelectable = Math.max(0, product.stock - inCartQty);
   const isSoldOut = !product.available || product.stock <= 0;
-  const pricePreview = calculateBulkDiscount(product.price, quantity);
+  const lineTotal = Number((product.price * quantity).toFixed(2));
 
   const related = products
     .filter((p) => p.available && p.id !== product.id)
@@ -150,36 +149,17 @@ export function ProductDetailPage() {
             <p className="text-sm font-medium text-white/70">
               Artista: {creatorHandle}
             </p>
-            <div className="pt-3 space-y-1.5">
-              <div className="flex items-baseline justify-between gap-4">
-                <div className="flex items-baseline gap-2.5 flex-wrap">
-                  <span className="font-num text-2xl font-semibold text-white">
-                    {formatEuro(pricePreview.discountedSubtotal)}
-                  </span>
-                  {pricePreview.qualifies && (
-                    <>
-                      <span className="font-num text-sm text-white/45 line-through">
-                        {formatEuro(pricePreview.originalSubtotal)}
-                      </span>
-                      <span className="text-xs font-semibold text-[#7CE0A0]">
-                        -20% aplicado
-                      </span>
-                    </>
-                  )}
-                </div>
-                <span className="text-xs font-medium">
-                  {isSoldOut ? (
-                    <span className="text-[#FF6B57]">Agotado</span>
-                  ) : (
-                    <span className="text-white/80">Unidades limitadas</span>
-                  )}
-                </span>
-              </div>
-              <p className="text-xs text-white/70">
-                {pricePreview.qualifies
-                  ? `Ahorras ${formatEuro(pricePreview.discountAmount)} con el 20% de descuento por pedir 2+ pósters.`
-                  : '20% de descuento automático al pedir 2 o más pósters.'}
-              </p>
+            <div className="pt-3 flex items-baseline justify-between gap-4">
+              <span className="font-num text-2xl font-semibold text-white">
+                {formatEuro(lineTotal)}
+              </span>
+              <span className="text-xs font-medium">
+                {isSoldOut ? (
+                  <span className="text-[#FF6B57]">Agotado</span>
+                ) : (
+                  <span className="text-white/80">Unidades limitadas</span>
+                )}
+              </span>
             </div>
           </div>
 
@@ -248,7 +228,7 @@ export function ProductDetailPage() {
                   ? 'Agotado'
                   : maxSelectable <= 0
                   ? 'Máximo en cesta alcanzado'
-                  : `Añadir al carrito · ${formatEuro(pricePreview.discountedSubtotal)}`}
+                  : `Añadir al carrito · ${formatEuro(lineTotal)}`}
               </button>
             </div>
             {inCartQty > 0 && (

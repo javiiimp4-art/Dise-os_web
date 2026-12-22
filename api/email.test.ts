@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildOrderEmailContent,
+  buildWelcomeEmailContent,
   resolveBrandLogoUrl,
   resolveNotificationRecipient,
 } from './email.js';
@@ -81,4 +82,23 @@ test('buildOrderEmailContent includes full order details, web logo, and escapes 
   assert.match(html, /<img[^>]+src="https:\/\/[^"]+\/logo-j2\.png"/);
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.match(html, /Calle Mayor 12 &amp; 3º/);
+});
+
+test('buildWelcomeEmailContent renders logo, promo code, and escapes name safely', () => {
+  const { subject, text, html } = buildWelcomeEmailContent({
+    email: 'nuevo@ejemplo.com',
+    name: 'Carlos <b>X</b>',
+    discountCode: 'bienvenido20',
+    discountPercent: 20,
+  });
+
+  assert.match(subject, /BIENVENIDO20/);
+  assert.match(subject, /20%/);
+  assert.match(text, /BIENVENIDO20/);
+  assert.match(text, /primera compra/i);
+  assert.equal(/mystore/i.test(html), false);
+  assert.equal(html.includes('<b>X</b>'), false);
+  assert.match(html, /&lt;b&gt;X&lt;\/b&gt;/);
+  assert.match(html, /<img[^>]+src="https:\/\/[^"]+\/logo-j2\.png"/);
+  assert.match(html, /BIENVENIDO20/);
 });

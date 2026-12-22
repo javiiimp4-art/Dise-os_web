@@ -263,3 +263,128 @@ export async function sendOrderNotificationEmail(
 
   return { sent: false, configured: false };
 }
+
+export interface WelcomeEmailPayload {
+  email: string;
+  name?: string;
+  discountCode: string;
+  discountPercent?: number;
+}
+
+const sentWelcomeEmailsCache = new Set<string>();
+
+export function buildWelcomeEmailContent(payload: WelcomeEmailPayload): {
+  subject: string;
+  text: string;
+  html: string;
+} {
+  const safePercent =
+    typeof payload.discountPercent === 'number' && payload.discountPercent > 0 && payload.discountPercent <= 100
+      ? Math.round(payload.discountPercent)
+      : 20;
+  const code = (payload.discountCode || 'BIENVENIDO20').trim().toUpperCase();
+  const displayName = (payload.name || '').trim() || 'Hola';
+  const greeting = payload.name?.trim() ? `Hola ${displayName},` : '¡Hola!';
+  const logoUrl = escapeHtml(resolveBrandLogoUrl());
+
+  const subject = `Bienvenido · Tu código del ${safePercent}% para tu primera compra (${code})`;
+
+  const text = [
+    `${greeting}`,
+    ``,
+    `Gracias por crear tu cuenta en @javii.designs.`,
+    `Para celebrar tu primera compra, tienes un ${safePercent}% de descuento utilizando este código en la cesta o en el checkout:`,
+    ``,
+    `CÓDIGO: ${code}`,
+    ``,
+    `*Válido únicamente para tu primera compra.`,
+    ``,
+    `Un saludo,`,
+    `@javii.designs`,
+  ].join('\n');
+
+  const html = `
+  <div style="background:#050505;color:#f5f5f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:28px 16px;">
+    <div style="max-width:560px;margin:0 auto;background:#0e0e11;border:1px solid #26262a;border-radius:16px;padding:32px;text-align:center;">
+      <img src="${logoUrl}" alt="J2" width="60" height="54" style="display:block;width:60px;height:auto;border:0;margin:0 auto 20px;" />
+      <h1 style="margin:0 0 12px;font-size:22px;color:#ffffff;font-weight:600;">¡Bienvenido!</h1>
+      <p style="margin:0 0 20px;font-size:14px;line-height:1.65;color:#d4d4d8;">
+        ${escapeHtml(greeting)} Gracias por unirte. Usa este código en tu cesta o al finalizar tu pedido para disfrutar de un <strong style="color:#ffffff;">${safePercent}% de descuento</strong> en tu primera compra:
+      </p>
+      <div style="margin:0 auto 20px;display:inline-block;padding:14px 28px;border:1px dashed #52525b;border-radius:12px;background:#141418;">
+        <span style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:700;letter-spacing:0.12em;color:#ffffff;">${escapeHtml(code)}</span>
+      </div>
+      <p style="margin:0;font-size:12px;color:#a1a1aa;">
+        *Código válido únicamente para tu primera compra.
+      </p>
+    </div>
+  </div>`;
+
+  return { subject, text, html };
+}
+
+export async function sendWelcomeEmail(
+  payload: WelcomeEmailPayload
+): Promise<{ sent: boolean; configured: boolean; alreadySent?: boolean; provider?: string }> {
+  const cleanEmail = payload.email.trim().toLowerCase();
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Error('Correo electrónico inválido.');
+  }
+  if (sentWelcomeEmailsCache.has(cleanEmail)) {
+    return { sent: false, configured: isEmailConfigured(), alreadySent: true, provider: 'cached' };
+  }
+
+  const { subject, text, html } = buildWelcomeEmailContent(payload);
+
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  if (resendKey) {
+    const from = process.env.EMAIL_FROM?.trim() || '@javii.designs <onboarding@resend.dev>';
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to: [cleanEmail],
+        subject,
+        text,
+        html,
+      }),
+    });
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`Resend error (${res.status}): ${errText}`);
+    }
+    sentWelcomeEmailsCache.add(cleanEmail);
+    return { sent: true, configured: true, provider: 'resend' };
+  }
+
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpPass = process.env.SMTP_PASS?.trim();
+  if (smtpUser && smtpPass) {
+    const port = Number(process.env.SMTP_PORT || '465');
+    const host = process.env.SMTP_HOST?.trim() || 'smtp.gmail.com';
+    const transporter = nodemailer.createTransport({
+      host,
+      port: Number.isFinite(port) ? port : 465,
+      secure: port === 465,
+      auth: {
+        user: smtpUser,
+        pass: smtpPass,
+      },
+    });
+    await transporter.sendMail({
+      from: process.env.EMAIL_FROM?.trim() || `"@javii.designs" <${smtpUser}>`,
+      to: cleanEmail,
+      subject,
+      text,
+      html,
+    });
+    sentWelcomeEmailsCache.add(cleanEmail);
+    return { sent: true, configured: true, provider: 'smtp' };
+  }
+
+  return { sent: false, configured: false };
+}

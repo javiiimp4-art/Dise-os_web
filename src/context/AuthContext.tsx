@@ -120,6 +120,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [shopifyCustomer, setShopifyCustomer] = useState<ShopifyCustomerProfile | null>(null);
   const [shopifyCustomerLoading, setShopifyCustomerLoading] = useState(false);
 
+  const triggerWelcomeEmailOnce = useCallback(
+    async (emailAddr: string | null | undefined, displayName?: string | null) => {
+      const cleanEmail = (emailAddr || '').trim().toLowerCase();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return;
+      const storageKey = `welcome_email_sent_${cleanEmail.replace(/[^a-z0-9._-]+/g, '_')}`;
+      try {
+        if (localStorage.getItem(storageKey) === '1') return;
+        localStorage.setItem(storageKey, '1');
+      } catch {
+        // Continue to server-side dedupe even if storage is unavailable
+      }
+      try {
+        await fetch('/api/auth/welcome-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: cleanEmail,
+            name: (displayName || '').trim() || undefined,
+          }),
+        });
+      } catch {
+        // Non-blocking: never interrupt login/register flow
+      }
+    },
+    []
+  );
+
   const syncUserProfile = useCallback(async (firebaseUser: User) => {
     const userPath = `users/${firebaseUser.uid}`;
     try {
@@ -191,11 +218,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signInWithGoogle = async () => {
-    await signInWithPopup(auth, googleProvider);
+    const cred = await signInWithPopup(auth, googleProvider);
+    void triggerWelcomeEmailOnce(cred.user.email, cred.user.displayName);
   };
 
   const signInWithEmail = async (email: string, password: string) => {
-    await signInWithEmailAndPassword(auth, email.trim(), password);
+    const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+    void triggerWelcomeEmailOnce(cred.user.email, cred.user.displayName);
   };
 
   const registerWithEmail = async (name: string, email: string, password: string) => {
@@ -204,6 +233,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await updateProfile(cred.user, { displayName: name.trim() });
     }
     await sendEmailVerification(cred.user);
+    void triggerWelcomeEmailOnce(cred.user.email, name.trim() || cred.user.displayName);
   };
 
   const resetPassword = async (email: string) => {
@@ -303,6 +333,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error(data.message || 'No se pudo iniciar sesión. Comprueba tus datos.');
     }
     setShopifyCustomerToken(data.accessToken);
+    void triggerWelcomeEmailOnce(email);
     await refreshShopifyCustomer(data.accessToken);
   };
 
@@ -326,6 +357,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!res.ok) {
       throw new Error(data.message || 'No se pudo crear la cuenta.');
     }
+    void triggerWelcomeEmailOnce(email, `${firstName.trim()} ${lastName.trim()}`.trim());
     if (data.accessToken) {
       setShopifyCustomerToken(data.accessToken);
       await refreshShopifyCustomer(data.accessToken);

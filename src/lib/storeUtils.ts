@@ -2,8 +2,6 @@ import type { CartItem, Product, ShippingAddress } from './types';
 
 export const FREE_SHIPPING_THRESHOLD_EUR = 75;
 export const STANDARD_SHIPPING_EUR = 4.9;
-export const BULK_DISCOUNT_MIN_QTY = 2;
-export const BULK_DISCOUNT_RATE = 0.2;
 
 export function slugify(input: string): string {
   return input
@@ -25,48 +23,29 @@ export function formatEuro(amount: number): string {
   }).format(safe);
 }
 
-export interface BulkDiscountSummary {
-  qualifies: boolean;
-  discountRate: number;
-  originalSubtotal: number;
-  discountAmount: number;
-  discountedSubtotal: number;
-  remainingQty: number;
-}
-
-export function calculateBulkDiscount(unitPrice: number, quantity: number): BulkDiscountSummary {
-  const safePrice = Number.isFinite(unitPrice) && unitPrice > 0 ? unitPrice : 0;
-  const safeQty = Math.max(0, Math.floor(quantity));
-  const originalSubtotal = Number((safePrice * safeQty).toFixed(2));
-  const qualifies = safeQty >= BULK_DISCOUNT_MIN_QTY && originalSubtotal > 0;
-  const discountRate = qualifies ? BULK_DISCOUNT_RATE : 0;
-  const discountAmount = qualifies ? Number((originalSubtotal * BULK_DISCOUNT_RATE).toFixed(2)) : 0;
-  const discountedSubtotal = Number((originalSubtotal - discountAmount).toFixed(2));
-  const remainingQty = Math.max(0, BULK_DISCOUNT_MIN_QTY - safeQty);
-  return {
-    qualifies,
-    discountRate,
-    originalSubtotal,
-    discountAmount,
-    discountedSubtotal,
-    remainingQty,
-  };
+export interface AppliedDiscount {
+  code: string;
+  /** Exact discount amount returned by Shopify when available */
+  discountAmount?: number | null;
+  /** Fallback percentage rate (e.g. 0.2) only before Shopify returns cart.cost */
+  discountRate?: number;
 }
 
 export interface CartTotals {
   itemCount: number;
   subtotal: number;
-  discountRate: number;
+  discountCode: string | null;
   discountAmount: number;
   discountedSubtotal: number;
-  qualifiesForBulkDiscount: boolean;
-  bulkDiscountRemainingQty: number;
   shippingCost: number;
   total: number;
   freeShippingRemaining: number;
 }
 
-export function calculateCartTotals(items: CartItem[]): CartTotals {
+export function calculateCartTotals(
+  items: CartItem[],
+  appliedDiscount?: AppliedDiscount | null
+): CartTotals {
   const itemCount = items.reduce((sum, item) => sum + Math.max(0, Math.floor(item.quantity)), 0);
   const subtotal = Number(
     items
@@ -77,23 +56,34 @@ export function calculateCartTotals(items: CartItem[]): CartTotals {
     return {
       itemCount: 0,
       subtotal: 0,
-      discountRate: 0,
+      discountCode: null,
       discountAmount: 0,
       discountedSubtotal: 0,
-      qualifiesForBulkDiscount: false,
-      bulkDiscountRemainingQty: BULK_DISCOUNT_MIN_QTY,
       shippingCost: 0,
       total: 0,
       freeShippingRemaining: FREE_SHIPPING_THRESHOLD_EUR,
     };
   }
-  const qualifiesForBulkDiscount = itemCount >= BULK_DISCOUNT_MIN_QTY;
-  const discountRate = qualifiesForBulkDiscount ? BULK_DISCOUNT_RATE : 0;
-  const discountAmount = qualifiesForBulkDiscount
-    ? Number((subtotal * BULK_DISCOUNT_RATE).toFixed(2))
-    : 0;
+
+  let rawDiscount = 0;
+  if (appliedDiscount?.code) {
+    if (
+      typeof appliedDiscount.discountAmount === 'number' &&
+      Number.isFinite(appliedDiscount.discountAmount) &&
+      appliedDiscount.discountAmount > 0
+    ) {
+      rawDiscount = appliedDiscount.discountAmount;
+    } else if (
+      typeof appliedDiscount.discountRate === 'number' &&
+      Number.isFinite(appliedDiscount.discountRate) &&
+      appliedDiscount.discountRate > 0 &&
+      appliedDiscount.discountRate <= 1
+    ) {
+      rawDiscount = subtotal * appliedDiscount.discountRate;
+    }
+  }
+  const discountAmount = Number(Math.min(subtotal, Math.max(0, rawDiscount)).toFixed(2));
   const discountedSubtotal = Number((subtotal - discountAmount).toFixed(2));
-  const bulkDiscountRemainingQty = Math.max(0, BULK_DISCOUNT_MIN_QTY - itemCount);
   const shippingCost =
     discountedSubtotal >= FREE_SHIPPING_THRESHOLD_EUR ? 0 : STANDARD_SHIPPING_EUR;
   const total = Number((discountedSubtotal + shippingCost).toFixed(2));
@@ -104,11 +94,9 @@ export function calculateCartTotals(items: CartItem[]): CartTotals {
   return {
     itemCount,
     subtotal,
-    discountRate,
+    discountCode: appliedDiscount?.code || null,
     discountAmount,
     discountedSubtotal,
-    qualifiesForBulkDiscount,
-    bulkDiscountRemainingQty,
     shippingCost,
     total,
     freeShippingRemaining,

@@ -9,11 +9,15 @@ import type { VerifiedAuthUser } from './auth.js';
 import {
   isEmailConfigured,
   sendOrderNotificationEmail,
+  sendWelcomeEmail,
   type OrderNotificationPayload,
 } from './email.js';
 import {
+  ADMIN_CUSTOMER_ORDERS_QUERY,
   ADMIN_PRODUCT_SET_MUTATION,
+  ADMIN_TAGS_ADD_MUTATION,
   STOREFRONT_CART_CREATE_MUTATION,
+  STOREFRONT_CART_DISCOUNT_CODES_UPDATE_MUTATION,
   STOREFRONT_CART_LINES_ADD_MUTATION,
   STOREFRONT_CUSTOMER_CREATE_MUTATION,
   STOREFRONT_CUSTOMER_LOGIN_MUTATION,
@@ -22,22 +26,87 @@ import {
   STOREFRONT_PRODUCTS_QUERY,
   STOREFRONT_PRODUCTS_QUERY_NO_INVENTORY,
   buildShopifyCsvExport,
+  extractShopifyCartDiscount,
   getPublicShopifyStatus,
   getShopifyConfig,
+  getWelcomeDiscountConfig,
   isValidSafeHttpsUrl,
   isValidShopifyCartGid,
   isValidShopifyVariantGid,
   mapShopifyProductNode,
+  normalizePromoCode,
   sanitizeBuyerIdentity,
   sanitizeCartLines,
+  sanitizeEmailForShopify,
   shopifyAdminFetch,
   shopifyStorefrontFetch,
   verifyShopifyWebhookHmac,
   type MappedShopifyProduct,
+  type ShopifyCartSummary,
   type ShopifyConfig,
   type ShopifyProductNode,
   type SyncProductInput,
 } from './shopify.js';
+
+const WELCOME_EMAIL_SENT_TAG = 'welcome-email-sent';
+
+interface AdminCustomerLookupNode {
+  id: string;
+  email: string;
+  numberOfOrders?: string | number | null;
+  tags?: string[] | null;
+}
+
+async function lookupShopifyAdminCustomerByEmail(
+  config: ShopifyConfig,
+  email: string
+): Promise<AdminCustomerLookupNode | null> {
+  if (!config.adminConfigured || !email) return null;
+  const safeEmail = sanitizeEmailForShopify(email);
+  if (!safeEmail) return null;
+  try {
+    const data = await shopifyAdminFetch<{
+      customers: { nodes: AdminCustomerLookupNode[] };
+    }>(config, ADMIN_CUSTOMER_ORDERS_QUERY, { query: `email:"${safeEmail}"` });
+    const nodes = data.customers?.nodes || [];
+    return (
+      nodes.find((c) => c.email?.toLowerCase() === safeEmail.toLowerCase()) ||
+      nodes[0] ||
+      null
+    );
+  } catch (err) {
+    console.warn('Shopify Admin customer lookup skipped:', err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+async function hasPriorShopifyOrders(
+  config: ShopifyConfig,
+  opts: { email?: string; customerAccessToken?: string; buyerIp?: string }
+): Promise<boolean> {
+  const token = typeof opts.customerAccessToken === 'string' ? opts.customerAccessToken.trim() : '';
+  if (config.storefrontConfigured && token.length >= 8 && token.length <= 512 && !/\s/.test(token)) {
+    try {
+      const data = await shopifyStorefrontFetch<{
+        customer: { orders?: { nodes?: unknown[] } } | null;
+      }>(config, STOREFRONT_CUSTOMER_QUERY, { customerAccessToken: token }, opts.buyerIp);
+      const count = data.customer?.orders?.nodes?.length || 0;
+      if (count > 0) return true;
+    } catch {
+      // Fallback to Admin API check if token fails
+    }
+  }
+
+  if (opts.email && config.adminConfigured) {
+    const adminCustomer = await lookupShopifyAdminCustomerByEmail(config, opts.email);
+    const numOrders = Number(adminCustomer?.numberOfOrders ?? 0);
+    if (Number.isFinite(numOrders) && numOrders > 0) {
+      return true;
+    }
+  }
+
+  return false;
+}
 
 function normalizeLookupKey(value: string): string {
   return value
@@ -532,10 +601,8 @@ export function createApp() {
     }
 
     const totalQty = lines.reduce((sum, l) => sum + l.quantity, 0);
-    const hasBulkDiscount = totalQty >= 2;
     const attributes = [
       { key: 'source', value: 'j2-headless-storefront' },
-      { key: 'bulk_discount_eligible', value: hasBulkDiscount ? 'yes-20-percent' : 'no' },
       { key: 'poster_quantity', value: String(totalQty) },
     ];
 
@@ -544,31 +611,48 @@ export function createApp() {
       customerAccessToken: body?.customerAccessToken,
     });
 
+    const welcomeCfg = getWelcomeDiscountConfig();
+    const requestedCodesRaw: unknown[] = Array.isArray((body as { discountCodes?: unknown[] })?.discountCodes)
+      ? ((body as { discountCodes?: unknown[] }).discountCodes as unknown[])
+      : (body as { discountCode?: unknown })?.discountCode
+        ? [(body as { discountCode?: unknown }).discountCode]
+        : [];
+    const discountCodes = Array.from(
+      new Set(requestedCodesRaw.map(normalizePromoCode).filter(Boolean))
+    ).slice(0, 3);
+
+    // Enforce first-purchase restriction if the welcome code is requested
+    if (discountCodes.includes(welcomeCfg.code)) {
+      const hasPrior = await hasPriorShopifyOrders(config, {
+        email: buyerIdentity.email,
+        customerAccessToken: buyerIdentity.customerAccessToken,
+        buyerIp,
+      });
+      if (hasPrior) {
+        res.status(403).json({
+          error: 'DISCOUNT_NOT_FIRST_ORDER',
+          message: 'Este código solo es válido para tu primera compra.',
+        });
+        return;
+      }
+    }
+
     try {
       const cartInput: Record<string, unknown> = {
         lines,
         attributes,
-        note: hasBulkDiscount
-          ? 'Pedido 2+ pósters: aplica descuento automático del 20%.'
-          : typeof body?.note === 'string'
-            ? body.note.slice(0, 280)
-            : '',
+        note: typeof body?.note === 'string' ? body.note.slice(0, 280) : '',
       };
       if (Object.keys(buyerIdentity).length > 0) {
         cartInput.buyerIdentity = buyerIdentity;
       }
+      if (discountCodes.length > 0) {
+        cartInput.discountCodes = discountCodes;
+      }
 
       const data = await shopifyStorefrontFetch<{
         cartCreate: {
-          cart: {
-            id: string;
-            checkoutUrl: string;
-            totalQuantity: number;
-            cost: {
-              subtotalAmount: { amount: string; currencyCode: string };
-              totalAmount: { amount: string; currencyCode: string };
-            };
-          } | null;
+          cart: ShopifyCartSummary | null;
           userErrors: Array<{ code?: string; field?: string[]; message: string }>;
         };
       }>(config, STOREFRONT_CART_CREATE_MUTATION, { input: cartInput }, buyerIp);
@@ -591,11 +675,18 @@ export function createApp() {
         return;
       }
 
+      const discountInfo = extractShopifyCartDiscount(cart);
+
       res.json({
         cartId: cart.id,
         checkoutUrl: cart.checkoutUrl,
         totalQuantity: cart.totalQuantity,
         cost: cart.cost,
+        discountCodes: cart.discountCodes || [],
+        discountAllocations: cart.discountAllocations || [],
+        discountAmount: discountInfo.discountAmount,
+        applicableCodes: discountInfo.applicableCodes,
+        rejectedCodes: discountInfo.rejectedCodes,
       });
     } catch (err) {
       const detail = err instanceof Error ? err.message : 'Error al conectar con el checkout de Shopify.';
@@ -603,6 +694,361 @@ export function createApp() {
       res.status(502).json({
         error: 'SHOPIFY_CART_FAILED',
         message: detail,
+      });
+    }
+  });
+
+  // Update discount codes on an existing Shopify cart
+  app.post('/api/shopify/cart/discount-update', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    if (!config.storefrontConfigured) {
+      res.status(503).json({
+        error: 'SHOPIFY_NOT_CONFIGURED',
+        message: 'La tienda aún no está conectada para actualizar códigos de descuento.',
+      });
+      return;
+    }
+
+    const body = req.body as { cartId?: string; discountCodes?: unknown[] };
+    const cartId = typeof body?.cartId === 'string' ? body.cartId.trim() : '';
+    if (!isValidShopifyCartGid(cartId)) {
+      res.status(400).json({
+        error: 'SHOPIFY_CART_INVALID',
+        message: 'El cartId no tiene formato válido gid://shopify/Cart/...',
+      });
+      return;
+    }
+
+    const discountCodes = Array.isArray(body?.discountCodes)
+      ? Array.from(new Set(body.discountCodes.map(normalizePromoCode).filter(Boolean))).slice(0, 3)
+      : [];
+
+    try {
+      const buyerIp = extractRequestBuyerIp(req);
+      const data = await shopifyStorefrontFetch<{
+        cartDiscountCodesUpdate: {
+          cart: ShopifyCartSummary | null;
+          userErrors: Array<{ code?: string; field?: string[]; message: string }>;
+        };
+      }>(
+        config,
+        STOREFRONT_CART_DISCOUNT_CODES_UPDATE_MUTATION,
+        { cartId, discountCodes },
+        buyerIp
+      );
+
+      const userErrors = data.cartDiscountCodesUpdate?.userErrors || [];
+      const cart = data.cartDiscountCodesUpdate?.cart;
+      if (userErrors.length > 0 || !cart) {
+        res.status(400).json({
+          error: 'SHOPIFY_CART_ERROR',
+          userErrors,
+          message: formatShopifyUserErrors(userErrors) || 'No se pudo actualizar el código de descuento.',
+        });
+        return;
+      }
+
+      const discountInfo = extractShopifyCartDiscount(cart);
+      res.json({
+        cartId: cart.id,
+        checkoutUrl: cart.checkoutUrl,
+        totalQuantity: cart.totalQuantity,
+        cost: cart.cost,
+        discountCodes: cart.discountCodes || [],
+        discountAllocations: cart.discountAllocations || [],
+        discountAmount: discountInfo.discountAmount,
+        applicableCodes: discountInfo.applicableCodes,
+        rejectedCodes: discountInfo.rejectedCodes,
+      });
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'Error al actualizar el código de descuento.';
+      res.status(502).json({ error: 'SHOPIFY_CART_FAILED', message: detail });
+    }
+  });
+
+  // Validate a promo code (first-purchase check + real Shopify cartDiscountCodesUpdate/cartCreate)
+  app.post('/api/shopify/discount/validate', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    const welcomeCfg = getWelcomeDiscountConfig();
+    const buyerIp = extractRequestBuyerIp(req);
+
+    const body = req.body as {
+      code?: string;
+      email?: string;
+      customerAccessToken?: string;
+      cartId?: string;
+      lines?: Array<{ variantId?: string; merchandiseId?: string; quantity?: number; slug?: string; title?: string }>;
+    };
+
+    const code = normalizePromoCode(body?.code);
+    if (!code) {
+      res.status(400).json({
+        valid: false,
+        reason: 'EMPTY_CODE',
+        message: 'Introduce un código de descuento.',
+      });
+      return;
+    }
+
+    const buyerIdentity = sanitizeBuyerIdentity({
+      email: body?.email,
+      customerAccessToken: body?.customerAccessToken,
+    });
+
+    // Enforce first-purchase restriction if the code is the welcome code
+    if (code === welcomeCfg.code) {
+      const hasPrior = await hasPriorShopifyOrders(config, {
+        email: buyerIdentity.email,
+        customerAccessToken: buyerIdentity.customerAccessToken,
+        buyerIp,
+      });
+      if (hasPrior) {
+        res.status(403).json({
+          valid: false,
+          reason: 'NOT_FIRST_ORDER',
+          message: 'Este código solo es válido para tu primera compra.',
+        });
+        return;
+      }
+    }
+
+    // If Shopify Storefront API isn't configured, only validate locally against configured welcome code
+    if (!config.storefrontConfigured) {
+      if (code === welcomeCfg.code) {
+        res.json({
+          valid: true,
+          code,
+          discountRate: welcomeCfg.rate,
+          discountAmount: null,
+          source: 'local',
+        });
+        return;
+      }
+      res.status(400).json({
+        valid: false,
+        reason: 'INVALID_CODE',
+        message: 'El código promocional no es válido.',
+      });
+      return;
+    }
+
+    try {
+      let cart: ShopifyCartSummary | null = null;
+      const incomingCartId = typeof body?.cartId === 'string' ? body.cartId.trim() : '';
+
+      if (isValidShopifyCartGid(incomingCartId)) {
+        const updateRes = await shopifyStorefrontFetch<{
+          cartDiscountCodesUpdate: {
+            cart: ShopifyCartSummary | null;
+            userErrors: Array<{ code?: string; field?: string[]; message: string }>;
+          };
+        }>(
+          config,
+          STOREFRONT_CART_DISCOUNT_CODES_UPDATE_MUTATION,
+          { cartId: incomingCartId, discountCodes: [code] },
+          buyerIp
+        );
+        if (updateRes.cartDiscountCodesUpdate?.cart && (updateRes.cartDiscountCodesUpdate.userErrors?.length || 0) === 0) {
+          cart = updateRes.cartDiscountCodesUpdate.cart;
+        }
+      }
+
+      if (!cart && Array.isArray(body?.lines) && body.lines.length > 0) {
+        const { valid } = sanitizeCartLines(body.lines);
+        const lines = [...valid];
+
+        const unresolvedItems = body.lines.filter((line) => {
+          const rawId =
+            typeof line?.merchandiseId === 'string'
+              ? line.merchandiseId.trim()
+              : typeof line?.variantId === 'string'
+                ? line.variantId.trim()
+                : '';
+          const qty = typeof line?.quantity === 'number' ? Math.floor(line.quantity) : 0;
+          return !isValidShopifyVariantGid(rawId) && qty >= 1 && qty <= 50;
+        });
+
+        if (unresolvedItems.length > 0) {
+          const liveCatalog = await fetchShopifyCatalogProducts(config, buyerIp);
+          for (const item of unresolvedItems) {
+            const resolvedId = resolveVariantIdFromCatalog(liveCatalog, item.slug, item.title);
+            if (isValidShopifyVariantGid(resolvedId)) {
+              lines.push({ merchandiseId: resolvedId, quantity: Math.floor(item.quantity!) });
+            }
+          }
+        }
+
+        if (lines.length > 0) {
+          const cartInput: Record<string, unknown> = {
+            lines,
+            discountCodes: [code],
+            attributes: [{ key: 'source', value: 'j2-headless-storefront' }],
+          };
+          if (Object.keys(buyerIdentity).length > 0) {
+            cartInput.buyerIdentity = buyerIdentity;
+          }
+          const createRes = await shopifyStorefrontFetch<{
+            cartCreate: {
+              cart: ShopifyCartSummary | null;
+              userErrors: Array<{ code?: string; field?: string[]; message: string }>;
+            };
+          }>(config, STOREFRONT_CART_CREATE_MUTATION, { input: cartInput }, buyerIp);
+
+          const userErrors = createRes.cartCreate?.userErrors || [];
+          if (userErrors.length > 0) {
+            res.status(400).json({
+              valid: false,
+              reason: 'SHOPIFY_USER_ERROR',
+              message: formatShopifyUserErrors(userErrors),
+            });
+            return;
+          }
+          cart = createRes.cartCreate?.cart || null;
+        }
+      }
+
+      if (!cart) {
+        if (code === welcomeCfg.code) {
+          res.json({
+            valid: true,
+            code,
+            discountRate: welcomeCfg.rate,
+            discountAmount: null,
+            source: 'precheck',
+          });
+          return;
+        }
+        res.status(400).json({
+          valid: false,
+          reason: 'INVALID_CODE',
+          message: 'El código promocional no es válido.',
+        });
+        return;
+      }
+
+      const discountInfo = extractShopifyCartDiscount(cart);
+      const isApplicable = discountInfo.applicableCodes.includes(code);
+
+      if (!isApplicable) {
+        // Clear the rejected code from the cart so it doesn't linger
+        if (isValidShopifyCartGid(cart.id)) {
+          await shopifyStorefrontFetch(
+            config,
+            STOREFRONT_CART_DISCOUNT_CODES_UPDATE_MUTATION,
+            { cartId: cart.id, discountCodes: [] },
+            buyerIp
+          ).catch(() => {});
+        }
+        res.status(400).json({
+          valid: false,
+          reason: code === welcomeCfg.code ? 'NOT_FIRST_ORDER' : 'INVALID_CODE',
+          message:
+            code === welcomeCfg.code
+              ? 'Este código solo es válido para tu primera compra (o aún no está activo en Shopify).'
+              : 'El código promocional no es válido o no se puede aplicar a este pedido.',
+        });
+        return;
+      }
+
+      res.json({
+        valid: true,
+        code,
+        cartId: cart.id,
+        checkoutUrl: cart.checkoutUrl,
+        cost: cart.cost,
+        discountCodes: cart.discountCodes || [],
+        discountAllocations: cart.discountAllocations || [],
+        discountAmount: discountInfo.discountAmount,
+        subtotalAmount: discountInfo.subtotalAmount,
+        totalAmount: discountInfo.totalAmount,
+        currencyCode: discountInfo.currencyCode,
+        source: 'shopify',
+      });
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'No se pudo validar el código.';
+      console.error('Discount validate error:', detail);
+      res.status(502).json({
+        valid: false,
+        reason: 'SHOPIFY_ERROR',
+        message: detail,
+      });
+    }
+  });
+
+  // Welcome email + 20% first-purchase code (deduplicated via cache + Shopify customer tag)
+  app.post('/api/auth/welcome-email', async (req: Request, res: Response) => {
+    const config = getShopifyConfig();
+    const welcomeCfg = getWelcomeDiscountConfig();
+    const body = req.body as { email?: string; name?: string };
+    const cleanEmail = sanitizeEmailForShopify(body?.email);
+    const cleanName = typeof body?.name === 'string' ? body.name.trim().slice(0, 120) : undefined;
+
+    if (!cleanEmail) {
+      res.status(400).json({
+        sent: false,
+        error: 'INVALID_EMAIL',
+        message: 'Correo electrónico inválido.',
+      });
+      return;
+    }
+
+    // Check Shopify Admin customer tag to avoid resending across deployments
+    let shopifyCustomerId = '';
+    if (config.adminConfigured) {
+      const adminCustomer = await lookupShopifyAdminCustomerByEmail(config, cleanEmail);
+      if (adminCustomer) {
+        shopifyCustomerId = adminCustomer.id;
+        const tags = Array.isArray(adminCustomer.tags) ? adminCustomer.tags : [];
+        if (tags.includes(WELCOME_EMAIL_SENT_TAG)) {
+          res.json({
+            sent: false,
+            alreadySent: true,
+            configured: isEmailConfigured(),
+            discountCode: welcomeCfg.code,
+          });
+          return;
+        }
+      }
+    }
+
+    if (!isEmailConfigured()) {
+      res.json({
+        sent: false,
+        configured: false,
+        discountCode: welcomeCfg.code,
+        message: 'Configura RESEND_API_KEY (o SMTP_USER y SMTP_PASS) para enviar correos de bienvenida.',
+      });
+      return;
+    }
+
+    try {
+      const result = await sendWelcomeEmail({
+        email: cleanEmail,
+        name: cleanName,
+        discountCode: welcomeCfg.code,
+        discountPercent: welcomeCfg.percent,
+      });
+
+      if (result.sent && shopifyCustomerId && config.adminConfigured) {
+        await shopifyAdminFetch(config, ADMIN_TAGS_ADD_MUTATION, {
+          id: shopifyCustomerId,
+          tags: [WELCOME_EMAIL_SENT_TAG],
+        }).catch((err) => {
+          console.warn('Could not add welcome-email-sent tag in Shopify:', err);
+        });
+      }
+
+      res.json({
+        ...result,
+        discountCode: welcomeCfg.code,
+      });
+    } catch (err) {
+      console.error('Welcome email send failed:', err);
+      res.status(502).json({
+        sent: false,
+        configured: true,
+        error: 'WELCOME_EMAIL_FAILED',
+        message: err instanceof Error ? err.message : 'No se pudo enviar el correo de bienvenida.',
       });
     }
   });
@@ -908,7 +1354,6 @@ export function createApp() {
         tags: [
           ...(Array.isArray(p.tags) ? p.tags.slice(0, 8).map((t) => String(t).slice(0, 40)) : []),
           String(p.artistName || '').slice(0, 40),
-          '20-off-2plus',
         ].filter(Boolean),
         productOptions: [
           {

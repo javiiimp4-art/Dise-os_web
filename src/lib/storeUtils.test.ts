@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  calculateBulkDiscount,
   calculateCartTotals,
   canAddToCart,
   computeTiltTransform,
@@ -20,25 +19,8 @@ test('slugify normalizes Spanish accents and punctuation', () => {
   assert.equal(slugify('  La Pantera  '), 'la-pantera');
 });
 
-test('calculateBulkDiscount applies 20% off starting at 2 posters', () => {
-  const one = calculateBulkDiscount(10, 1);
-  assert.equal(one.qualifies, false);
-  assert.equal(one.discountRate, 0);
-  assert.equal(one.discountAmount, 0);
-  assert.equal(one.discountedSubtotal, 10);
-  assert.equal(one.remainingQty, 1);
-
-  const two = calculateBulkDiscount(10, 2);
-  assert.equal(two.qualifies, true);
-  assert.equal(two.discountRate, 0.2);
-  assert.equal(two.originalSubtotal, 20);
-  assert.equal(two.discountAmount, 4);
-  assert.equal(two.discountedSubtotal, 16);
-  assert.equal(two.remainingQty, 0);
-});
-
-test('calculateCartTotals applies 20% discount for 2+ items and evaluates shipping threshold on discounted subtotal', () => {
-  const itemsUnder: CartItem[] = [
+test('calculateCartTotals applies NO automatic discount for 2+ posters and applies explicit promo discount when provided', () => {
+  const itemsOne: CartItem[] = [
     {
       productId: 'p1',
       name: 'Poster 1',
@@ -52,37 +34,43 @@ test('calculateCartTotals applies 20% discount for 2+ items and evaluates shippi
       stock: 5,
     },
   ];
-  const totalsUnder = calculateCartTotals(itemsUnder);
-  assert.equal(totalsUnder.itemCount, 1);
-  assert.equal(totalsUnder.subtotal, 38);
-  assert.equal(totalsUnder.discountAmount, 0);
-  assert.equal(totalsUnder.discountedSubtotal, 38);
-  assert.equal(totalsUnder.qualifiesForBulkDiscount, false);
-  assert.equal(totalsUnder.bulkDiscountRemainingQty, 1);
-  assert.equal(totalsUnder.shippingCost, 4.9);
-  assert.equal(totalsUnder.total, 42.9);
-  assert.equal(totalsUnder.freeShippingRemaining, 37);
+  const totalsOne = calculateCartTotals(itemsOne);
+  assert.equal(totalsOne.itemCount, 1);
+  assert.equal(totalsOne.subtotal, 38);
+  assert.equal(totalsOne.discountAmount, 0);
+  assert.equal(totalsOne.discountCode, null);
+  assert.equal(totalsOne.discountedSubtotal, 38);
+  assert.equal(totalsOne.shippingCost, 4.9);
+  assert.equal(totalsOne.total, 42.9);
 
-  const itemsTwo: CartItem[] = [{ ...itemsUnder[0], quantity: 2 }];
-  const totalsTwo = calculateCartTotals(itemsTwo);
-  assert.equal(totalsTwo.itemCount, 2);
-  assert.equal(totalsTwo.subtotal, 76);
-  assert.equal(totalsTwo.discountRate, 0.2);
-  assert.equal(totalsTwo.discountAmount, 15.2);
-  assert.equal(totalsTwo.discountedSubtotal, 60.8);
-  assert.equal(totalsTwo.qualifiesForBulkDiscount, true);
-  assert.equal(totalsTwo.bulkDiscountRemainingQty, 0);
-  assert.equal(totalsTwo.shippingCost, 4.9);
-  assert.equal(totalsTwo.total, 65.7);
+  // Two posters WITHOUT promo code -> NO automatic discount
+  const itemsTwo: CartItem[] = [{ ...itemsOne[0], quantity: 2 }];
+  const totalsTwoNoCode = calculateCartTotals(itemsTwo);
+  assert.equal(totalsTwoNoCode.itemCount, 2);
+  assert.equal(totalsTwoNoCode.subtotal, 76);
+  assert.equal(totalsTwoNoCode.discountAmount, 0);
+  assert.equal(totalsTwoNoCode.discountedSubtotal, 76);
+  assert.equal(totalsTwoNoCode.shippingCost, 0);
+  assert.equal(totalsTwoNoCode.total, 76);
 
-  const itemsThree: CartItem[] = [{ ...itemsUnder[0], quantity: 3 }];
-  const totalsThree = calculateCartTotals(itemsThree);
-  assert.equal(totalsThree.subtotal, 114);
-  assert.equal(totalsThree.discountAmount, 22.8);
-  assert.equal(totalsThree.discountedSubtotal, 91.2);
-  assert.equal(totalsThree.shippingCost, 0);
-  assert.equal(totalsThree.total, 91.2);
-  assert.equal(totalsThree.freeShippingRemaining, 0);
+  // Two posters WITH exact Shopify-returned discount amount
+  const totalsTwoWithShopifyDiscount = calculateCartTotals(itemsTwo, {
+    code: 'BIENVENIDO20',
+    discountAmount: 15.2,
+  });
+  assert.equal(totalsTwoWithShopifyDiscount.discountCode, 'BIENVENIDO20');
+  assert.equal(totalsTwoWithShopifyDiscount.discountAmount, 15.2);
+  assert.equal(totalsTwoWithShopifyDiscount.discountedSubtotal, 60.8);
+  assert.equal(totalsTwoWithShopifyDiscount.shippingCost, 4.9);
+  assert.equal(totalsTwoWithShopifyDiscount.total, 65.7);
+
+  // Fallback rate when Shopify amount not yet returned
+  const totalsWithRate = calculateCartTotals(itemsTwo, {
+    code: 'BIENVENIDO20',
+    discountRate: 0.2,
+  });
+  assert.equal(totalsWithRate.discountAmount, 15.2);
+  assert.equal(totalsWithRate.discountedSubtotal, 60.8);
 });
 
 test('canAddToCart enforces stock and availability limits', () => {

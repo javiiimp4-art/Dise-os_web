@@ -415,18 +415,6 @@ export function AccountPage() {
             </p>
           </div>
 
-          {shopifyEnabled && shopifyStatus?.accountUrl && (
-            <a
-              href={shopifyStatus.accountUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full h-11 px-4 rounded-xl border border-white/20 bg-white/[0.04] text-sm font-semibold text-white hover:border-white hover:bg-white/[0.08] transition-colors flex items-center justify-center gap-2"
-            >
-              <span>Abrir cuenta de la tienda</span>
-              <ExternalLink className="w-4 h-4" />
-            </a>
-          )}
-
           {!shopifyEnabled && (
             <>
               <button

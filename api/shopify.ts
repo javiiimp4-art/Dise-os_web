@@ -238,6 +238,90 @@ export function getShopifyConfig(env: NodeJS.ProcessEnv = process.env): ShopifyC
   };
 }
 
+export interface WelcomeDiscountConfig {
+  code: string;
+  rate: number;
+  percent: number;
+}
+
+export function getWelcomeDiscountConfig(env: NodeJS.ProcessEnv = process.env): WelcomeDiscountConfig {
+  const rawCode = (env.WELCOME_DISCOUNT_CODE || 'BIENVENIDO20').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+  const code = rawCode || 'BIENVENIDO20';
+  const parsedRate = Number.parseFloat(env.WELCOME_DISCOUNT_RATE || '0.2');
+  const rate = Number.isFinite(parsedRate) && parsedRate > 0 && parsedRate <= 1 ? parsedRate : 0.2;
+  return {
+    code,
+    rate,
+    percent: Math.round(rate * 100),
+  };
+}
+
+export function normalizePromoCode(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw.trim().toUpperCase().replace(/\s+/g, '').slice(0, 64);
+}
+
+export interface ShopifyCartDiscountAllocation {
+  discountedAmount?: { amount: string; currencyCode: string };
+}
+
+export interface ShopifyCartDiscountCode {
+  code: string;
+  applicable: boolean;
+}
+
+export interface ShopifyCartSummary {
+  id: string;
+  checkoutUrl: string;
+  totalQuantity: number;
+  discountCodes?: ShopifyCartDiscountCode[];
+  discountAllocations?: ShopifyCartDiscountAllocation[];
+  cost: {
+    subtotalAmount: { amount: string; currencyCode: string };
+    totalAmount: { amount: string; currencyCode: string };
+  };
+}
+
+export function extractShopifyCartDiscount(cart: ShopifyCartSummary | null | undefined): {
+  discountAmount: number;
+  subtotalAmount: number;
+  totalAmount: number;
+  currencyCode: string;
+  applicableCodes: string[];
+  rejectedCodes: string[];
+} {
+  const subtotalAmount = Number.parseFloat(cart?.cost?.subtotalAmount?.amount || '0') || 0;
+  const totalAmount = Number.parseFloat(cart?.cost?.totalAmount?.amount || '0') || 0;
+  const currencyCode = cart?.cost?.totalAmount?.currencyCode || cart?.cost?.subtotalAmount?.currencyCode || 'EUR';
+
+  const allocated = (cart?.discountAllocations || []).reduce((sum, alloc) => {
+    const val = Number.parseFloat(alloc?.discountedAmount?.amount || '0');
+    return sum + (Number.isFinite(val) && val > 0 ? val : 0);
+  }, 0);
+  const diffFallback = subtotalAmount > totalAmount ? subtotalAmount - totalAmount : 0;
+  const discountAmount = Number((allocated > 0 ? allocated : diffFallback).toFixed(2));
+
+  const applicableCodes: string[] = [];
+  const rejectedCodes: string[] = [];
+  for (const dc of cart?.discountCodes || []) {
+    if (!dc?.code) continue;
+    if (dc.applicable) {
+      applicableCodes.push(dc.code.toUpperCase());
+    } else {
+      rejectedCodes.push(dc.code.toUpperCase());
+    }
+  }
+
+  return {
+    discountAmount,
+    subtotalAmount: Number(subtotalAmount.toFixed(2)),
+    totalAmount: Number(totalAmount.toFixed(2)),
+    currencyCode,
+    applicableCodes,
+    rejectedCodes,
+  };
+}
+
 export function getPublicShopifyStatus(config: ShopifyConfig) {
   return {
     configured: config.configured,
@@ -247,8 +331,7 @@ export function getPublicShopifyStatus(config: ShopifyConfig) {
     storeDomain: config.storeDomain || '',
     apiVersion: config.apiVersion,
     accountUrl: config.accountUrl || '',
-    bulkDiscountRate: 0.2,
-    bulkDiscountMinQty: 2,
+    promoEnabled: true,
   };
 }
 
@@ -354,7 +437,6 @@ export function buildShopifyCsvExport(
       product.artistName,
       product.creatorHandle || '@javii.designs',
       'poster',
-      '20-off-2plus',
     ]
       .filter(Boolean)
       .join(', ');
@@ -583,6 +665,16 @@ export const STOREFRONT_CART_CREATE_MUTATION = `#graphql
         id
         checkoutUrl
         totalQuantity
+        discountCodes {
+          code
+          applicable
+        }
+        discountAllocations {
+          discountedAmount {
+            amount
+            currencyCode
+          }
+        }
         cost {
           subtotalAmount {
             amount
@@ -610,6 +702,16 @@ export const STOREFRONT_CART_LINES_ADD_MUTATION = `#graphql
         id
         checkoutUrl
         totalQuantity
+        discountCodes {
+          code
+          applicable
+        }
+        discountAllocations {
+          discountedAmount {
+            amount
+            currencyCode
+          }
+        }
         cost {
           subtotalAmount {
             amount
@@ -623,6 +725,70 @@ export const STOREFRONT_CART_LINES_ADD_MUTATION = `#graphql
       }
       userErrors {
         code
+        field
+        message
+      }
+    }
+  }
+`;
+
+export const STOREFRONT_CART_DISCOUNT_CODES_UPDATE_MUTATION = `#graphql
+  mutation CartDiscountCodesUpdate($cartId: ID!, $discountCodes: [String!]!) {
+    cartDiscountCodesUpdate(cartId: $cartId, discountCodes: $discountCodes) {
+      cart {
+        id
+        checkoutUrl
+        totalQuantity
+        discountCodes {
+          code
+          applicable
+        }
+        discountAllocations {
+          discountedAmount {
+            amount
+            currencyCode
+          }
+        }
+        cost {
+          subtotalAmount {
+            amount
+            currencyCode
+          }
+          totalAmount {
+            amount
+            currencyCode
+          }
+        }
+      }
+      userErrors {
+        code
+        field
+        message
+      }
+    }
+  }
+`;
+
+export const ADMIN_CUSTOMER_ORDERS_QUERY = `#graphql
+  query CustomerByEmail($query: String!) {
+    customers(first: 5, query: $query) {
+      nodes {
+        id
+        email
+        numberOfOrders
+        tags
+      }
+    }
+  }
+`;
+
+export const ADMIN_TAGS_ADD_MUTATION = `#graphql
+  mutation TagsAdd($id: ID!, $tags: [String!]!) {
+    tagsAdd(id: $id, tags: $tags) {
+      node {
+        id
+      }
+      userErrors {
         field
         message
       }

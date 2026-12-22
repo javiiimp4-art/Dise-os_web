@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Minus, Plus, Trash2, X } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { formatEuro, FREE_SHIPPING_THRESHOLD_EUR } from '../lib/storeUtils';
+import { PromoCodeBox } from './PromoCodeBox';
 import { SRA3PosterFrame } from './SRA3PosterFrame';
 
 export function CartDrawer() {
@@ -46,13 +47,6 @@ export function CartDrawer() {
             <h2 className="font-display text-lg font-semibold tracking-tight text-white">
               Cesta ({cartTotals.itemCount})
             </h2>
-            <p className="text-xs text-white/60 mt-0.5">
-              {cartTotals.qualifiesForBulkDiscount
-                ? `20% de descuento aplicado · Ahorras ${formatEuro(cartTotals.discountAmount)}.`
-                : cartTotals.itemCount === 1
-                ? 'Añade 1 póster más para activar un 20% de descuento.'
-                : '20% de descuento al pedir 2 o más pósters.'}
-            </p>
           </div>
           <button
             type="button"
@@ -160,16 +154,7 @@ export function CartDrawer() {
         {/* Footer Totals */}
         {cart.length > 0 && (
           <div className="px-6 py-5 border-t border-white/10 bg-[#121216] space-y-4">
-            {!cartTotals.qualifiesForBulkDiscount && (
-              <p
-                data-testid="cart-discount-hint"
-                className="text-xs text-white/80 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2"
-              >
-                Añade {cartTotals.bulkDiscountRemainingQty}{' '}
-                {cartTotals.bulkDiscountRemainingQty === 1 ? 'póster más' : 'pósters más'} y obtén un{' '}
-                <strong className="text-white">20% de descuento</strong> automático.
-              </p>
-            )}
+            <PromoCodeBox />
             <div className="space-y-1.5 text-sm">
               <div className="flex items-center justify-between text-white/60">
                 <span>Subtotal</span>
@@ -177,12 +162,12 @@ export function CartDrawer() {
                   {formatEuro(cartTotals.subtotal)}
                 </span>
               </div>
-              {cartTotals.qualifiesForBulkDiscount && (
+              {cartTotals.discountCode && cartTotals.discountAmount > 0 && (
                 <div
                   data-testid="cart-discount-row"
-                  className="flex items-center justify-between text-[#7CE0A0]"
+                  className="flex items-center justify-between text-white/90"
                 >
-                  <span>Descuento 2+ pósters (-20%)</span>
+                  <span>Descuento ({cartTotals.discountCode})</span>
                   <span className="font-num font-medium">
                     -{formatEuro(cartTotals.discountAmount)}
                   </span>

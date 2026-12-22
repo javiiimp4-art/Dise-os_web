@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { PromoCodeBox } from '../components/PromoCodeBox';
 import { SRA3PosterFrame } from '../components/SRA3PosterFrame';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
@@ -8,11 +9,11 @@ import { formatEuro } from '../lib/storeUtils';
 
 export function CheckoutPage() {
   const { user, shopifyCustomer, shopifyCustomerToken } = useAuth();
-  const { cart, cartTotals, createShopifyCheckout } = useStore();
+  const { cart, cartTotals, appliedDiscount, createShopifyCheckout } = useStore();
 
   usePageMeta({
     title: 'Checkout — @javii.designs',
-    description: 'Revisa tu cesta, aplica el 20% de descuento en 2+ pósters y realiza el pago.',
+    description: 'Revisa tu cesta, introduce tu código promocional si tienes uno y realiza el pago.',
   });
 
   const [email, setEmail] = useState(shopifyCustomer?.email || user?.email || '');
@@ -56,6 +57,7 @@ export function CheckoutPage() {
       const result = await createShopifyCheckout({
         email: trimmedEmail || undefined,
         customerAccessToken: shopifyCustomerToken || undefined,
+        discountCode: appliedDiscount?.code || undefined,
       });
 
       if (result.error || !result.checkoutUrl) {
@@ -99,25 +101,6 @@ export function CheckoutPage() {
           Resumen del pedido
         </h2>
 
-        {cartTotals.qualifiesForBulkDiscount ? (
-          <div
-            data-testid="checkout-discount-banner"
-            className="rounded-xl border border-[#7CE0A0]/30 bg-[#7CE0A0]/10 px-3.5 py-2.5 text-xs text-[#A5F0BE]"
-          >
-            <strong>20% de descuento aplicado</strong> por pedir {cartTotals.itemCount} pósters. Ahorras{' '}
-            <span className="font-num font-semibold">{formatEuro(cartTotals.discountAmount)}</span>.
-          </div>
-        ) : (
-          <div
-            data-testid="checkout-discount-banner"
-            className="rounded-xl border border-white/15 bg-white/[0.04] px-3.5 py-2.5 text-xs text-white/80"
-          >
-            Añade {cartTotals.bulkDiscountRemainingQty}{' '}
-            {cartTotals.bulkDiscountRemainingQty === 1 ? 'póster más' : 'pósters más'} y consigue un{' '}
-            <strong className="text-white">20% de descuento automático</strong>.
-          </div>
-        )}
-
         <ul className="divide-y divide-white/10">
           {cart.map((item) => (
             <li
@@ -146,6 +129,10 @@ export function CheckoutPage() {
           ))}
         </ul>
 
+        <div className="border-t border-white/10 pt-4">
+          <PromoCodeBox email={email || shopifyCustomer?.email || user?.email || ''} />
+        </div>
+
         <div className="border-t border-white/10 pt-4 space-y-2 text-sm">
           <div className="flex justify-between text-white/60">
             <span>Subtotal</span>
@@ -153,9 +140,12 @@ export function CheckoutPage() {
               {formatEuro(cartTotals.subtotal)}
             </span>
           </div>
-          {cartTotals.qualifiesForBulkDiscount && (
-            <div className="flex justify-between text-[#7CE0A0]">
-              <span>Descuento 2+ pósters (-20%)</span>
+          {cartTotals.discountCode && cartTotals.discountAmount > 0 && (
+            <div
+              data-testid="checkout-discount-row"
+              className="flex justify-between text-white/90"
+            >
+              <span>Descuento ({cartTotals.discountCode})</span>
               <span className="font-num font-medium">
                 -{formatEuro(cartTotals.discountAmount)}
               </span>

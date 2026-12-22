@@ -4,12 +4,15 @@ import crypto from 'node:crypto';
 import {
   buildShopifyCsvExport,
   buildStorefrontGraphqlUrl,
+  extractShopifyCartDiscount,
   getPublicShopifyStatus,
   getShopifyConfig,
+  getWelcomeDiscountConfig,
   isValidShopifyCartGid,
   isValidShopifyDomain,
   isValidShopifyVariantGid,
   mapShopifyProductNode,
+  normalizePromoCode,
   normalizeShopifyDomain,
   sanitizeBuyerIdentity,
   sanitizeBuyerIp,
@@ -95,12 +98,36 @@ test('getShopifyConfig never exposes secrets in public status', () => {
   assert.equal(pub.storeDomain, 'j2-posters.myshopify.com');
   assert.equal(pub.apiVersion, '2025-01');
   assert.equal(pub.accountUrl, 'https://j2-posters.myshopify.com/account');
-  assert.equal(pub.bulkDiscountRate, 0.2);
-  assert.equal(pub.bulkDiscountMinQty, 2);
+  assert.equal(pub.promoEnabled, true);
+  assert.equal('bulkDiscountRate' in pub, false);
+  assert.equal('bulkDiscountMinQty' in pub, false);
   const serialized = JSON.stringify(pub);
   assert.equal(serialized.includes('shpat_secret_123'), false);
   assert.equal(serialized.includes('shpca_secret_456'), false);
   assert.equal(serialized.includes('whsec_789'), false);
+});
+
+test('promo code helpers normalize codes and extract real Shopify cart discounts', () => {
+  assert.equal(normalizePromoCode(' bienvenido 20 '), 'BIENVENIDO20');
+  assert.equal(getWelcomeDiscountConfig({ WELCOME_DISCOUNT_CODE: 'hola20', WELCOME_DISCOUNT_RATE: '0.2' }).code, 'HOLA20');
+  assert.equal(getWelcomeDiscountConfig({}).code, 'BIENVENIDO20');
+
+  const extracted = extractShopifyCartDiscount({
+    id: 'gid://shopify/Cart/abc',
+    checkoutUrl: 'https://r4ham0-xw.myshopify.com/cart/c/abc',
+    totalQuantity: 2,
+    discountCodes: [{ code: 'BIENVENIDO20', applicable: true }, { code: 'BADCODE', applicable: false }],
+    discountAllocations: [{ discountedAmount: { amount: '4.00', currencyCode: 'EUR' } }],
+    cost: {
+      subtotalAmount: { amount: '20.00', currencyCode: 'EUR' },
+      totalAmount: { amount: '16.00', currencyCode: 'EUR' },
+    },
+  });
+  assert.equal(extracted.discountAmount, 4);
+  assert.equal(extracted.subtotalAmount, 20);
+  assert.equal(extracted.totalAmount, 16);
+  assert.deepEqual(extracted.applicableCodes, ['BIENVENIDO20']);
+  assert.deepEqual(extracted.rejectedCodes, ['BADCODE']);
 });
 
 test('verifyShopifyWebhookHmac validates authentic HMAC-SHA256 signatures and rejects tampered payloads', () => {
@@ -170,5 +197,5 @@ test('buildShopifyCsvExport escapes quotes, HTML, and neutralizes formula inject
   assert.ok(csv.includes("'=HYPERLINK(\"\"evil\"\") Poster"));
   assert.ok(csv.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.ok(csv.includes('https://j2posters.example/src/assets/images/test.jpg'));
-  assert.ok(csv.includes('20-off-2plus'));
+  assert.equal(csv.includes('20-off-2plus'), false);
 });

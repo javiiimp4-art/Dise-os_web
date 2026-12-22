@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronDown, SlidersHorizontal, Tag } from 'lucide-react';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { PosterCard } from '../components/PosterCard';
 import { PosterDetailModal } from '../components/PosterDetailModal';
 import { PosterRingHero } from '../components/PosterRingHero';
@@ -194,15 +194,6 @@ export function StorefrontPage({
                 )}
               </div>
 
-              <div
-                data-testid="catalog-discount-notice"
-                className="inline-flex items-center gap-2 text-xs sm:text-sm text-white/85 border border-white/15 bg-white/[0.04] rounded-xl px-3.5 py-2 self-start sm:self-auto"
-              >
-                <Tag className="w-3.5 h-3.5 text-white shrink-0" strokeWidth={1.75} />
-                <span>
-                  <strong className="font-semibold text-white">20% de descuento</strong> al pedir 2 o más pósters
-                </span>
-              </div>
             </div>
 
             {activeArtist && (

@@ -24,7 +24,13 @@ import {
 } from '../lib/cartStorage';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { INITIAL_ARTISTS, INITIAL_PRODUCTS } from '../lib/seedData';
-import { calculateCartTotals, canAddToCart, findCartItemIndex, type CartTotals } from '../lib/storeUtils';
+import {
+  calculateCartTotals,
+  canAddToCart,
+  findCartItemIndex,
+  type AppliedDiscount,
+  type CartTotals,
+} from '../lib/storeUtils';
 import type { Artist, CartItem, Product } from '../lib/types';
 import { useAuth } from './AuthContext';
 
@@ -64,8 +70,12 @@ export interface ShopifyStatus {
   webhookConfigured: boolean;
   storeDomain: string;
   accountUrl: string;
-  bulkDiscountRate: number;
-  bulkDiscountMinQty: number;
+  promoEnabled?: boolean;
+}
+
+export interface AppliedPromoState extends AppliedDiscount {
+  source?: 'shopify' | 'local' | 'precheck';
+  currencyCode?: string;
 }
 
 interface ShopifyProductMapping {
@@ -89,6 +99,13 @@ interface StoreContextValue {
   seedInitialCatalog: () => Promise<void>;
   cart: CartItem[];
   cartTotals: CartTotals;
+  appliedDiscount: AppliedPromoState | null;
+  promoLoading: boolean;
+  promoError: string | null;
+  promoMessage: string | null;
+  applyPromoCode: (rawCode: string, emailOverride?: string) => Promise<boolean>;
+  removePromoCode: () => Promise<void>;
+  clearPromoFeedback: () => void;
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
   cartNotice: string | null;
@@ -104,13 +121,14 @@ interface StoreContextValue {
   createShopifyCheckout: (opts?: {
     email?: string;
     customerAccessToken?: string;
-  }) => Promise<{ checkoutUrl?: string; error?: string }>;
+    discountCode?: string;
+  }) => Promise<{ checkoutUrl?: string; error?: string; discountAmount?: number }>;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const { user, authReady, shopifyCustomer } = useAuth();
+  const { user, authReady, shopifyCustomer, shopifyCustomerToken } = useAuth();
   const userCartKey = useMemo(
     () =>
       resolveUserCartKey({
@@ -145,9 +163,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   // Cart starts strictly empty in memory so guests never inherit persisted carts
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [appliedDiscount, setAppliedDiscount] = useState<AppliedPromoState | null>(null);
+  const [promoLoading, setPromoLoading] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [promoMessage, setPromoMessage] = useState<string | null>(null);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [cartNotice, setCartNotice] = useState<string | null>(null);
 
+  const shopifyCartIdRef = useRef<string>('');
   const cartRef = useRef<CartItem[]>(cart);
   cartRef.current = cart;
   const prevUserKeyRef = useRef<string | null>(null);
@@ -176,11 +199,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
 
     if (prevKey !== null && userCartKey === null) {
-      // Explicit logout -> clear in-memory cart and delete saved cart + Shopify cartId
+      // Explicit logout -> clear in-memory cart, promo code, and delete saved cart + Shopify cartId
       prevUserKeyRef.current = null;
       hydratedUserKeyRef.current = null;
+      shopifyCartIdRef.current = '';
       clearUserCartStorage(storage, prevKey);
       setCart([]);
+      setAppliedDiscount(null);
+      setPromoError(null);
+      setPromoMessage(null);
       return;
     }
 
@@ -189,8 +216,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const saved = loadUserCart(storage, userCartKey);
       prevUserKeyRef.current = userCartKey;
       hydratedUserKeyRef.current = userCartKey;
+      shopifyCartIdRef.current = '';
       clearLegacyCartStorage(storage);
       setCart(saved);
+      setAppliedDiscount(null);
+      setPromoError(null);
+      setPromoMessage(null);
       return;
     }
 
@@ -582,43 +613,166 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
+  const buildCartLinesPayload = useCallback(() => {
+    return cart.map((item) => {
+      const catalogMatch = products.find(
+        (p) => p.id === item.productId || p.slug === item.slug
+      );
+      const candidateId = isValidVariantGid(item.shopifyVariantId)
+        ? item.shopifyVariantId
+        : isValidVariantGid(catalogMatch?.shopifyVariantId)
+          ? catalogMatch!.shopifyVariantId!
+          : '';
+      return {
+        merchandiseId: candidateId,
+        variantId: candidateId,
+        quantity: item.quantity,
+        slug: item.slug,
+        title: item.name,
+      };
+    });
+  }, [cart, products]);
+
   const clearCart = useCallback(() => {
     setCart([]);
+    setAppliedDiscount(null);
+    setPromoError(null);
+    setPromoMessage(null);
+    shopifyCartIdRef.current = '';
     clearUserCartStorage(getBrowserLocalStorage(), userCartKey);
   }, [userCartKey]);
+
+  const clearPromoFeedback = useCallback(() => {
+    setPromoError(null);
+    setPromoMessage(null);
+  }, []);
+
+  const applyPromoCode = useCallback(
+    async (rawCode: string, emailOverride?: string): Promise<boolean> => {
+      const code = rawCode.trim().toUpperCase().replace(/\s+/g, '');
+      setPromoError(null);
+      setPromoMessage(null);
+
+      if (!code) {
+        setPromoError('Introduce un código de descuento.');
+        return false;
+      }
+
+      const storage = getBrowserLocalStorage();
+      const rawEmail = (emailOverride || shopifyCustomer?.email || user?.email || '').trim();
+      const safeEmail = rawEmail && EMAIL_RE.test(rawEmail) ? rawEmail : undefined;
+      const lines = buildCartLinesPayload();
+
+      setPromoLoading(true);
+      try {
+        const res = await fetch('/api/shopify/discount/validate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code,
+            lines,
+            ...(safeEmail ? { email: safeEmail } : {}),
+            ...(shopifyCustomerToken ? { customerAccessToken: shopifyCustomerToken } : {}),
+          }),
+        });
+        const data = await readJsonSafely<{
+          valid?: boolean;
+          code?: string;
+          cartId?: string;
+          discountAmount?: number | null;
+          discountRate?: number;
+          currencyCode?: string;
+          source?: 'shopify' | 'local' | 'precheck';
+          message?: string;
+        }>(res);
+
+        if (!res.ok || !data?.valid || !data.code) {
+          setAppliedDiscount(null);
+          setPromoError(data?.message || 'El código promocional no es válido.');
+          return false;
+        }
+
+        if (isValidCartGid(data.cartId)) {
+          shopifyCartIdRef.current = data.cartId;
+          if (userCartKey) {
+            saveUserShopifyCartId(storage, userCartKey, data.cartId);
+          } else {
+            clearLegacyCartStorage(storage);
+          }
+        }
+
+        setAppliedDiscount({
+          code: data.code,
+          discountAmount: typeof data.discountAmount === 'number' ? data.discountAmount : null,
+          discountRate: typeof data.discountRate === 'number' ? data.discountRate : undefined,
+          source: data.source,
+          currencyCode: data.currencyCode || 'EUR',
+        });
+        setPromoMessage(
+          data.source === 'shopify'
+            ? `Código ${data.code} aplicado y verificado en la tienda.`
+            : `Código ${data.code} aplicado. Se validará al ir al pago.`
+        );
+        return true;
+      } catch (err) {
+        setPromoError(
+          err instanceof Error ? err.message : 'No se pudo validar el código.'
+        );
+        return false;
+      } finally {
+        setPromoLoading(false);
+      }
+    },
+    [buildCartLinesPayload, shopifyCustomer?.email, shopifyCustomerToken, user?.email, userCartKey]
+  );
+
+  const removePromoCode = useCallback(async () => {
+    const activeCartId = shopifyCartIdRef.current;
+    setAppliedDiscount(null);
+    setPromoError(null);
+    setPromoMessage(null);
+    if (isValidCartGid(activeCartId)) {
+      await fetch('/api/shopify/cart/discount-update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ cartId: activeCartId, discountCodes: [] }),
+      }).catch(() => {});
+    }
+  }, []);
+
+  // Reset Shopify discount amount when cart contents change so totals stay accurate
+  useEffect(() => {
+    if (cart.length === 0) {
+      setAppliedDiscount(null);
+      setPromoError(null);
+      setPromoMessage(null);
+      shopifyCartIdRef.current = '';
+      return;
+    }
+    if (appliedDiscount?.source === 'shopify') {
+      // Force fresh recalculation with current cart quantities
+      setAppliedDiscount((prev) => (prev ? { ...prev, discountAmount: null, source: 'precheck' } : null));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cart.length, cart.reduce((sum, i) => sum + i.quantity, 0)]);
 
   const createShopifyCheckout = useCallback(
     async (opts?: {
       email?: string;
       customerAccessToken?: string;
-    }): Promise<{ checkoutUrl?: string; error?: string }> => {
+      discountCode?: string;
+    }): Promise<{ checkoutUrl?: string; error?: string; discountAmount?: number }> => {
       const storage = getBrowserLocalStorage();
       // Ensure stale/invalid stored cartId (or legacy guest key) is purged before creating a fresh checkout
       loadUserShopifyCartId(storage, userCartKey);
 
-      const lines = cart.map((item) => {
-        const catalogMatch = products.find(
-          (p) => p.id === item.productId || p.slug === item.slug
-        );
-        const candidateId = isValidVariantGid(item.shopifyVariantId)
-          ? item.shopifyVariantId
-          : isValidVariantGid(catalogMatch?.shopifyVariantId)
-            ? catalogMatch!.shopifyVariantId!
-            : '';
-        return {
-          merchandiseId: candidateId,
-          variantId: candidateId,
-          quantity: item.quantity,
-          slug: item.slug,
-          title: item.name,
-        };
-      });
-
+      const lines = buildCartLinesPayload();
       const rawEmail = typeof opts?.email === 'string' ? opts.email.trim() : '';
       const safeEmail = rawEmail && EMAIL_RE.test(rawEmail) ? rawEmail : undefined;
       const rawToken =
         typeof opts?.customerAccessToken === 'string' ? opts.customerAccessToken.trim() : '';
       const safeToken = rawToken.length >= 8 && !/\s/.test(rawToken) ? rawToken : undefined;
+      const activeCode = (opts?.discountCode || appliedDiscount?.code || '').trim().toUpperCase();
 
       try {
         const res = await fetch('/api/shopify/cart/create', {
@@ -628,22 +782,42 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             lines,
             ...(safeEmail ? { email: safeEmail } : {}),
             ...(safeToken ? { customerAccessToken: safeToken } : {}),
+            ...(activeCode ? { discountCodes: [activeCode] } : {}),
           }),
         });
         const data = await readJsonSafely<{
           cartId?: string;
           checkoutUrl?: string;
+          discountAmount?: number;
+          applicableCodes?: string[];
+          rejectedCodes?: string[];
           message?: string;
           error?: string;
         }>(res);
 
         if (!res.ok || !data?.checkoutUrl) {
           saveUserShopifyCartId(storage, userCartKey, '');
+          if (data?.error === 'DISCOUNT_NOT_FIRST_ORDER') {
+            setAppliedDiscount(null);
+            setPromoError(data.message || 'Este código solo es válido para tu primera compra.');
+          }
           return {
             error:
               data?.message ||
               `No se pudo iniciar el checkout en Shopify (HTTP ${res.status}).`,
           };
+        }
+
+        if (activeCode && Array.isArray(data.rejectedCodes) && data.rejectedCodes.includes(activeCode)) {
+          setAppliedDiscount(null);
+          setPromoError('Este código solo es válido para tu primera compra o no se pudo aplicar.');
+          return {
+            error: 'Este código solo es válido para tu primera compra o no está activo para este pedido.',
+          };
+        }
+
+        if (isValidCartGid(data.cartId)) {
+          shopifyCartIdRef.current = data.cartId;
         }
 
         // Only persist Shopify cartId for signed-in users
@@ -659,7 +833,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           if (parsed.protocol !== 'https:') {
             throw new Error('Protocolo inválido');
           }
-          return { checkoutUrl: parsed.toString() };
+          return {
+            checkoutUrl: parsed.toString(),
+            discountAmount: typeof data.discountAmount === 'number' ? data.discountAmount : undefined,
+          };
         } catch {
           saveUserShopifyCartId(storage, userCartKey, '');
           return {
@@ -675,10 +852,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         };
       }
     },
-    [cart, products, userCartKey]
+    [appliedDiscount?.code, buildCartLinesPayload, userCartKey]
   );
 
-  const cartTotals = useMemo(() => calculateCartTotals(cart), [cart]);
+  const cartTotals = useMemo(
+    () => calculateCartTotals(cart, appliedDiscount),
+    [cart, appliedDiscount]
+  );
 
   return (
     <StoreContext.Provider
@@ -693,6 +873,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         seedInitialCatalog,
         cart,
         cartTotals,
+        appliedDiscount,
+        promoLoading,
+        promoError,
+        promoMessage,
+        applyPromoCode,
+        removePromoCode,
+        clearPromoFeedback,
         isCartOpen,
         setIsCartOpen,
         cartNotice,
