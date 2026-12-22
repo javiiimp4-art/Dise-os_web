@@ -15,6 +15,7 @@ export function CheckoutPage() {
     description: 'Revisa tu cesta, aplica el 20% de descuento en 2+ pósters y realiza el pago.',
   });
 
+  const [email, setEmail] = useState(shopifyCustomer?.email || user?.email || '');
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
 
@@ -42,11 +43,18 @@ export function CheckoutPage() {
   const handleShopifyCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
+
+    const trimmedEmail = (email || shopifyCustomer?.email || user?.email || '').trim();
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setSubmitError('Introduce un correo electrónico válido o déjalo vacío.');
+      return;
+    }
+
     setProcessing(true);
 
     try {
       const result = await createShopifyCheckout({
-        email: (shopifyCustomer?.email || user?.email || '').trim() || undefined,
+        email: trimmedEmail || undefined,
         customerAccessToken: shopifyCustomerToken || undefined,
       });
 
@@ -165,7 +173,23 @@ export function CheckoutPage() {
           </div>
         </div>
 
-        <form onSubmit={handleShopifyCheckout} className="space-y-4 pt-2">
+        <form onSubmit={handleShopifyCheckout} noValidate className="space-y-4 pt-2">
+          <div className="space-y-1.5">
+            <label htmlFor="chk-email" className="block text-xs font-medium text-white/80">
+              Correo electrónico (donde te llegará el seguimiento desde Shopify)
+            </label>
+            <input
+              id="chk-email"
+              type="email"
+              inputMode="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="tu@email.com"
+              className="w-full h-11 px-3.5 rounded-xl text-sm bg-[#141418] text-white placeholder:text-white/35 border border-white/15 focus:outline-none focus:border-white/50"
+            />
+          </div>
+
           {submitError && (
             <div
               data-testid="checkout-error"

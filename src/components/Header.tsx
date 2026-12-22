@@ -115,7 +115,7 @@ export function Header({ searchQuery, onSearchChange }: HeaderProps) {
       data-visible={isHeaderHidden ? 'false' : 'true'}
       className={`${
         isHomeHero ? 'fixed top-0 left-0 right-0' : 'sticky top-0'
-      } z-40 backdrop-blur-md border-b border-white/[0.08] bg-[#050505]/86 text-white transition-[opacity,transform,visibility] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      } z-40 pt-[env(safe-area-inset-top)] backdrop-blur-md border-b border-white/[0.08] bg-[#050505]/90 text-white transition-[opacity,transform,visibility] duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] ${
         isHeaderHidden
           ? 'opacity-0 -translate-y-4 pointer-events-none invisible'
           : 'opacity-100 translate-y-0 pointer-events-auto visible'
